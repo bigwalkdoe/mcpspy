@@ -13,7 +13,8 @@ A zero-config, local-first **MCP Traffic Inspector, Latency Profiler & Token Aud
 
 - **Transparent proxy** — `mcpspy wrap [--name LABEL] -- <CMD> [ARGS...]` forwards `stdin`/`stdout` verbatim; malformed JSON is still passed through untouched.
 - **Shared WAL telemetry store** — `rusqlite` (bundled) with `journal_mode=WAL` and a 5s busy timeout, so multiple wrapped servers can log concurrently.
-- **Token & latency accounting** — per-call duration, request/response token estimates, byte counts, and error detection for both JSON-RPC `error` objects and `result.isError`.
+- **Token & latency accounting** — per-call duration, request/response token estimates, byte counts, average/p50/p95 latency, and error detection for both JSON-RPC `error` objects and `result.isError`.
+- **Schema violation audit** — malformed version, invalid method/params/id, and contradictory responses are recorded to a separate table and viewable with `mcpspy tail --violations`, without ever blocking the forwarded frame.
 - **Secret redaction** — Bearer tokens, `sk-`/`ghp_`/`AKIA...` keys, generic `key=`/`password=` values, and DB connection URLs are scrubbed before previews hit disk. `--no-payloads` stores metadata only.
 - **CLI analytics** — ranked `stats` tables (plus `--json`), recent-call `tail`, and `prune`.
 - **Live TUI** — `mcpspy top` shows per-server token-burn bars, per-tool averages, latency percentiles, and recent calls (`q` quit, `c` clear).

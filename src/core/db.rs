@@ -4,7 +4,7 @@
 //! `busy_timeout(5000)` so multiple wrapped MCP servers can log
 //! concurrently without `SQLITE_BUSY` lock errors.
 
-use crate::models::{RecentCall, RpcRecord, ServerSummary, ToolSummary};
+use crate::models::{RecentCall, RpcRecord, SchemaViolation, ServerSummary, ToolSummary};
 use chrono::{DateTime, Utc};
 use rusqlite::{Connection, OpenFlags};
 use std::path::Path;
@@ -48,6 +48,18 @@ pub fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
             req_preview TEXT,
             resp_preview TEXT
         );
+        CREATE TABLE IF NOT EXISTS schema_violations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id TEXT NOT NULL,
+            server_name TEXT NOT NULL,
+            rpc_id TEXT,
+            direction TEXT NOT NULL,
+            code TEXT NOT NULL,
+            detail TEXT NOT NULL,
+            raw_preview TEXT,
+            started_at_ms INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_violation_server_time ON schema_violations(server_name, started_at_ms DESC);
         CREATE INDEX IF NOT EXISTS idx_rpc_server_time ON rpc_calls(server_name, started_at_ms DESC);
         CREATE INDEX IF NOT EXISTS idx_rpc_tool ON rpc_calls(tool_name);",
     )?;
@@ -111,6 +123,100 @@ impl TelemetryDb {
             ],
         )?;
         Ok(())
+    }
+
+    /// Record a JSON-RPC schema violation (synchronous).
+    pub fn record_violation(&self, violation: SchemaViolation) -> anyhow::Result<()> {
+        let conn = open_conn(&self.db_path)?;
+        conn.execute(
+            "INSERT INTO schema_violations
+                (session_id, server_name, rpc_id, direction, code, detail,
+                 raw_preview, started_at_ms)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            rusqlite::params![
+                violation.session_id,
+                violation.server_name,
+                violation.rpc_id,
+                violation.direction,
+                violation.code,
+                violation.detail,
+                violation.raw_preview,
+                violation.started_at_ms,
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// Most recent schema violations first, optionally filtered by server.
+    pub async fn recent_violations(
+        &self,
+        limit: i64,
+        server: Option<&str>,
+    ) -> anyhow::Result<Vec<SchemaViolation>> {
+        let server = server.map(str::to_string);
+        let db_path = self.db_path.clone();
+        tokio::task::spawn_blocking(move || -> rusqlite::Result<Vec<SchemaViolation>> {
+            let conn = open_conn(&db_path)?;
+            let mut sql = String::from(
+                "SELECT session_id, server_name, rpc_id, direction, code, detail,
+                        raw_preview, started_at_ms
+                  FROM schema_violations WHERE 1=1",
+            );
+            let mut params: Vec<Box<dyn rusqlite::ToSql>> = Vec::new();
+            if let Some(ref s) = server {
+                sql.push_str(" AND server_name = ?");
+                params.push(Box::new(s.clone()));
+            }
+            sql.push_str(" ORDER BY started_at_ms DESC LIMIT ?");
+            params.push(Box::new(limit));
+
+            let mut stmt = conn.prepare(&sql)?;
+            let refs: Vec<&dyn rusqlite::ToSql> = params.iter().map(|p| p.as_ref()).collect();
+            let rows = stmt.query_map(&refs[..], |row| {
+                Ok(SchemaViolation {
+                    session_id: row.get(0)?,
+                    server_name: row.get(1)?,
+                    rpc_id: row.get(2)?,
+                    direction: row.get(3)?,
+                    code: row.get(4)?,
+                    detail: row.get(5)?,
+                    raw_preview: row.get(6)?,
+                    started_at_ms: row.get(7)?,
+                })
+            })?;
+            rows.collect()
+        })
+        .await
+        .map_err(|e| anyhow::anyhow!("spawn_blocking failed: {e}"))?
+        .map_err(|e| anyhow::anyhow!(e))
+    }
+
+    /// Count schema violations, optionally filtered by server and start time.
+    pub async fn violation_count(
+        &self,
+        server: Option<&str>,
+        since_ms: Option<i64>,
+    ) -> anyhow::Result<i64> {
+        let server = server.map(str::to_string);
+        let db_path = self.db_path.clone();
+        tokio::task::spawn_blocking(move || -> rusqlite::Result<i64> {
+            let conn = open_conn(&db_path)?;
+            let mut sql = String::from("SELECT COUNT(*) FROM schema_violations WHERE 1=1");
+            let mut params: Vec<Box<dyn rusqlite::ToSql>> = Vec::new();
+            if let Some(ref s) = server {
+                sql.push_str(" AND server_name = ?");
+                params.push(Box::new(s.clone()));
+            }
+            if let Some(since) = since_ms {
+                sql.push_str(" AND started_at_ms >= ?");
+                params.push(Box::new(since));
+            }
+            let refs: Vec<&dyn rusqlite::ToSql> = params.iter().map(|p| p.as_ref()).collect();
+            conn.query_row(&sql, &refs[..], |row| row.get(0))
+        })
+        .await
+        .map_err(|e| anyhow::anyhow!("spawn_blocking failed: {e}"))?
+        .map_err(|e| anyhow::anyhow!(e))
     }
 
     /// Get the database path used by this handle.
@@ -195,6 +301,7 @@ impl TelemetryDb {
                         total_resp_tokens: 0,
                         avg_duration_ms: 0.0,
                         p95_duration_ms: 0.0,
+                        p50_duration_ms: 0.0,
                         error_count: 0,
                     });
                     entry.total_calls += calls;
@@ -210,10 +317,10 @@ impl TelemetryDb {
                 }
             }
 
-            // p95 latency per server
+            // Latency percentiles per server
             for (sname, summary) in &mut summaries {
-                let p95 = p95_latency(&conn, sname, since_ms)?;
-                summary.p95_duration_ms = p95;
+                summary.p50_duration_ms = percentile_latency(&conn, sname, since_ms, 0.50)?;
+                summary.p95_duration_ms = percentile_latency(&conn, sname, since_ms, 0.95)?;
             }
 
             Ok(summaries.into_values().collect())
@@ -268,6 +375,7 @@ impl TelemetryDb {
                     total_resp_tokens: row.get::<_, i64>(4)?,
                     avg_duration_ms: row.get::<_, f64>(5)?,
                     p95_duration_ms: 0.0,
+                    p50_duration_ms: 0.0,
                     error_count: row.get::<_, i64>(6)?,
                 })
             })?;
@@ -277,11 +385,19 @@ impl TelemetryDb {
                 results.push(row?);
             }
             for summary in &mut results {
-                summary.p95_duration_ms = p95_latency_for_tool(
+                summary.p50_duration_ms = percentile_latency_for_tool(
                     &conn,
                     &summary.server_name,
                     &summary.tool_name,
                     since_ms,
+                    0.50,
+                )?;
+                summary.p95_duration_ms = percentile_latency_for_tool(
+                    &conn,
+                    &summary.server_name,
+                    &summary.tool_name,
+                    since_ms,
+                    0.95,
                 )?;
             }
             Ok(results)
@@ -369,8 +485,13 @@ impl TelemetryDb {
     }
 }
 
-/// p95 latency for a given server (approximate using sorted index).
-fn p95_latency(conn: &Connection, server: &str, since_ms: Option<i64>) -> rusqlite::Result<f64> {
+/// Latency percentile for a given server (approximate using sorted index).
+fn percentile_latency(
+    conn: &Connection,
+    server: &str,
+    since_ms: Option<i64>,
+    percentile: f64,
+) -> rusqlite::Result<f64> {
     let mut sql = "SELECT duration_ms FROM rpc_calls WHERE server_name = ?1".to_string();
     let mut params: Vec<Box<dyn rusqlite::ToSql>> = vec![Box::new(server.to_string())];
 
@@ -392,17 +513,17 @@ fn p95_latency(conn: &Connection, server: &str, since_ms: Option<i64>) -> rusqli
         return Ok(0.0);
     }
 
-    let idx = ((rows.len() as f64) * 0.95).ceil() as usize - 1;
-    let idx = idx.min(rows.len() - 1);
+    let idx = (((rows.len() as f64) * percentile).ceil() as usize - 1).min(rows.len() - 1);
     Ok(rows[idx])
 }
 
-/// p95 latency for a specific server + tool pair.
-fn p95_latency_for_tool(
+/// Latency percentile for a specific server + tool pair.
+fn percentile_latency_for_tool(
     conn: &Connection,
     server: &str,
     tool: &str,
     since_ms: Option<i64>,
+    percentile: f64,
 ) -> rusqlite::Result<f64> {
     let mut sql =
         "SELECT duration_ms FROM rpc_calls WHERE server_name = ?1 AND tool_name = ?2".to_string();
@@ -426,7 +547,7 @@ fn p95_latency_for_tool(
     if rows.is_empty() {
         return Ok(0.0);
     }
-    let idx = (((rows.len() as f64) * 0.95).ceil() as usize - 1).min(rows.len() - 1);
+    let idx = (((rows.len() as f64) * percentile).ceil() as usize - 1).min(rows.len() - 1);
     Ok(rows[idx])
 }
 
@@ -622,5 +743,68 @@ mod tests {
             summaries[0].p95_duration_ms
         );
         assert_eq!(summaries[0].error_count, 1);
+    }
+
+    #[tokio::test]
+    async fn test_summaries_compute_p50() {
+        let db = setup_db().await;
+        let now = chrono::Utc::now().timestamp_millis();
+        for (i, duration) in [1.0, 2.0, 3.0, 4.0, 5.0].iter().enumerate() {
+            db.record(RpcRecord {
+                session_id: "s".into(),
+                server_name: "srv".into(),
+                rpc_id: Some(format!("{i}")),
+                method: "tools/call".into(),
+                tool_name: Some("read".into()),
+                started_at_ms: now - (i as i64),
+                duration_ms: *duration,
+                req_bytes: 10,
+                resp_bytes: 20,
+                req_tokens: 5,
+                resp_tokens: 10,
+                is_error: false,
+                error_message: None,
+                req_preview: None,
+                resp_preview: None,
+            })
+            .unwrap();
+        }
+
+        let servers = db.server_summary(None, None).await.unwrap();
+        let tools = db.tool_summary(None, None).await.unwrap();
+        assert!(
+            (servers[0].p50_duration_ms - 3.0).abs() < f64::EPSILON,
+            "server p50: {}",
+            servers[0].p50_duration_ms
+        );
+        assert!(
+            (tools[0].p50_duration_ms - 3.0).abs() < f64::EPSILON,
+            "tool p50: {}",
+            tools[0].p50_duration_ms
+        );
+    }
+
+    #[tokio::test]
+    async fn test_record_and_query_schema_violations() {
+        let db = setup_db().await;
+        let now = chrono::Utc::now().timestamp_millis();
+        for code in ["bad_version", "invalid_params"] {
+            db.record_violation(SchemaViolation {
+                session_id: "s".into(),
+                server_name: "srv".into(),
+                rpc_id: Some("1".into()),
+                direction: "request".into(),
+                code: code.into(),
+                detail: format!("detail for {code}"),
+                raw_preview: Some("{\"jsonrpc\":\"1.0\"}".into()),
+                started_at_ms: now,
+            })
+            .unwrap();
+        }
+
+        let found = db.recent_violations(10, None).await.unwrap();
+        assert_eq!(found.len(), 2);
+        let count = db.violation_count(None, None).await.unwrap();
+        assert_eq!(count, 2);
     }
 }

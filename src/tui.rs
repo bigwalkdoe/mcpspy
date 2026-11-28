@@ -33,12 +33,13 @@ pub fn server_lines(servers: &[ServerSummary]) -> Vec<String> {
             let bar_len = (total * 24 / max) as usize;
             let bar = "█".repeat(bar_len.max(1));
             format!(
-                "{:<18} {:>4} calls  req {}  resp {}  {:<24} p95 {}  err {}",
+                "{:<18} {:>4} calls  req {}  resp {}  {:<24} p50 {}  p95 {}  err {}",
                 s.server_name,
                 s.total_calls,
                 format_token_count(s.total_req_tokens),
                 format_token_count(s.total_resp_tokens),
                 bar,
+                format_duration_ms(s.p50_duration_ms),
                 format_duration_ms(s.p95_duration_ms),
                 s.error_count,
             )
@@ -54,12 +55,13 @@ pub fn tool_lines(tools: &[ToolSummary]) -> Vec<String> {
         .map(|t| {
             let total = t.total_req_tokens + t.total_resp_tokens;
             format!(
-                "{:<16} {:<20} {:>4} calls  {} tok  avg {}",
+                "{:<16} {:<20} {:>4} calls  {} tok  avg {}  p50 {}",
                 t.server_name,
                 t.tool_name,
                 t.total_calls,
                 format_token_count(total),
                 format_duration_ms(t.avg_duration_ms),
+                format_duration_ms(t.p50_duration_ms),
             )
         })
         .collect()
@@ -212,6 +214,7 @@ mod tests {
             total_resp_tokens: tok * 2,
             avg_duration_ms: 12.5,
             p95_duration_ms: 45.0,
+            p50_duration_ms: 12.5,
             error_count: 1,
         }
     }
@@ -225,6 +228,7 @@ mod tests {
             total_resp_tokens: 1_700,
             avg_duration_ms: 8.0,
             p95_duration_ms: 20.0,
+            p50_duration_ms: 12.5,
             error_count: 0,
         }
     }
@@ -236,6 +240,7 @@ mod tests {
         assert!(lines[0].contains("alpha"), "line: {}", lines[0]);
         assert!(lines[0].contains("█"), "line: {}", lines[0]);
         assert!(lines[0].contains("1.2k"), "line: {}", lines[0]);
+        assert!(lines[0].contains("p50"), "line: {}", lines[0]);
         assert!(lines[1].contains("beta"), "line: {}", lines[1]);
     }
 

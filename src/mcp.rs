@@ -14,10 +14,11 @@ use std::path::Path;
 
 /// Build the JSON payload returned by the `get_mcp_stats` tool.
 #[cfg(any(feature = "mcp", test))]
-pub fn stats_payload(servers: &[ServerSummary], tools: &[ToolSummary]) -> Value {
+pub fn stats_payload(servers: &[ServerSummary], tools: &[ToolSummary], violations: i64) -> Value {
     json!({
         "servers": servers,
         "tools": tools,
+        "schema_violations": violations,
     })
 }
 
@@ -71,7 +72,12 @@ mod server {
                 .tool_summary(params.server.as_deref(), Some(since))
                 .await
                 .unwrap_or_default();
-            Json(stats_payload(&servers, &tools))
+            let violations = self
+                .db
+                .violation_count(params.server.as_deref(), Some(since))
+                .await
+                .unwrap_or_default();
+            Json(stats_payload(&servers, &tools, violations))
         }
 
         #[tool(description = "Get the slowest recorded MCP calls with token counts")]
@@ -148,6 +154,7 @@ mod tests {
             total_resp_tokens: 3_400,
             avg_duration_ms: 12.5,
             p95_duration_ms: 45.0,
+            p50_duration_ms: 12.5,
             error_count: 1,
         }
     }
@@ -175,11 +182,13 @@ mod tests {
             total_resp_tokens: 1_700,
             avg_duration_ms: 8.0,
             p95_duration_ms: 20.0,
+            p50_duration_ms: 12.5,
             error_count: 0,
         }];
-        let val = stats_payload(&[server("alpha")], &tools);
+        let val = stats_payload(&[server("alpha")], &tools, 4);
         assert_eq!(val["servers"][0]["server_name"], "alpha");
         assert_eq!(val["tools"][0]["tool_name"], "read_file");
+        assert_eq!(val["schema_violations"], 4);
     }
 
     #[test]

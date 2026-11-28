@@ -2,7 +2,7 @@
 /// Spawns `<CMD> [ARGS...]` with piped stdio and forwards frames
 /// between the host and child without altering protocol behavior.
 /// Phase 2 implementation. Records telemetry via the provided `TelemetryDb`.
-use crate::models::RpcRecord;
+use crate::models::{RpcRecord, SchemaViolation};
 use crate::redactor::Redactor;
 use anyhow::{Context, Result};
 use std::collections::HashMap;
@@ -64,8 +64,11 @@ pub async fn run_proxy(
 
     // Task 1: host.stdin -> child.stdin (with request recording)
     let call_map1 = call_map.clone();
+    let db1 = db.clone();
     let tokenizer1 = tokenizer.clone();
     let redactor1 = redactor.clone();
+    let session_id_stdin = session_id_owned.clone();
+    let server_name_stdin = server_name_owned.clone();
     let stdin_task = tokio::spawn(async move {
         let mut line = String::new();
         loop {
@@ -105,6 +108,16 @@ pub async fn run_proxy(
                         );
                     }
 
+                    record_violations(
+                        &db1,
+                        &line,
+                        "request",
+                        &session_id_stdin,
+                        &server_name_stdin,
+                        &redactor1,
+                        no_payloads,
+                    );
+
                     // Forward immediately — never hold back a line
                     let _ = child_stdin.write_all(line.as_bytes()).await;
                     let _ = child_stdin.flush().await;
@@ -134,6 +147,16 @@ pub async fn run_proxy(
                     let _ = host_stdout.flush().await;
 
                     // Parse JSON-RPC response and record telemetry
+                    record_violations(
+                        &db2,
+                        &line,
+                        "response",
+                        &session_id_owned,
+                        &server_name_owned,
+                        &redactor2,
+                        no_payloads,
+                    );
+
                     let rpc_id = parse_rpc_id(&line);
                     let resp_tokens = tokenizer2.estimate(&line).estimated_tokens as i64;
                     let is_error = is_error_from_line(&line);
@@ -197,6 +220,72 @@ pub async fn run_proxy(
     let _ = child.wait().await;
 
     Ok(())
+}
+
+/// Record JSON-RPC schema violations without ever blocking frame forwarding.
+fn record_violations(
+    db: &crate::core::db::TelemetryDb,
+    line: &str,
+    direction: &str,
+    session_id: &str,
+    server_name: &str,
+    redactor: &Redactor,
+    no_payloads: bool,
+) {
+    let value: serde_json::Value = match serde_json::from_str(line.trim()) {
+        Ok(v) => v,
+        Err(_) => {
+            let _ = db.record_violation(SchemaViolation {
+                session_id: session_id.to_string(),
+                server_name: server_name.to_string(),
+                rpc_id: None,
+                direction: direction.to_string(),
+                code: "malformed_json".into(),
+                detail: "line is not valid JSON".into(),
+                raw_preview: if no_payloads {
+                    None
+                } else {
+                    redactor.preview(line, MAX_PREVIEW_LEN)
+                },
+                started_at_ms: now_ms(),
+            });
+            return;
+        }
+    };
+
+    let violations = crate::jsonrpc::validate_frame(&value);
+    if violations.is_empty() {
+        return;
+    }
+    let rpc_id = parse_rpc_id(line);
+    let raw_preview = if no_payloads {
+        None
+    } else {
+        redactor.preview(line, MAX_PREVIEW_LEN)
+    };
+    for violation in violations {
+        let _ = db.record_violation(SchemaViolation {
+            session_id: session_id.to_string(),
+            server_name: server_name.to_string(),
+            rpc_id: if rpc_id.is_empty() {
+                None
+            } else {
+                Some(rpc_id.clone())
+            },
+            direction: direction.to_string(),
+            code: violation.code.to_string(),
+            detail: violation.detail,
+            raw_preview: raw_preview.clone(),
+            started_at_ms: now_ms(),
+        });
+    }
+}
+
+fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
 }
 
 /// Parse the rpc_id from a JSON-RPC line.

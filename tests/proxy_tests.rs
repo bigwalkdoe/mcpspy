@@ -322,3 +322,49 @@ async fn proxy_redacts_secrets_in_error_messages() -> Result<()> {
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn proxy_records_schema_violations_without_blocking_forwarding() -> Result<()> {
+    let db_path = tempfile::NamedTempFile::new()?.path().to_path_buf();
+
+    let mut child = Command::new(mcpspy_bin())
+        .arg("wrap")
+        .arg("--name")
+        .arg("schema-test")
+        .arg("--db")
+        .arg(db_path.to_str().unwrap())
+        .arg("--")
+        .arg("python3")
+        .arg("-u")
+        .arg("-c")
+        .arg("import sys; [sys.stdout.write(l) for l in sys.stdin]")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .context("failed to spawn mcpspy wrap")?;
+
+    let mut stdin = child.stdin.take().context("no stdin")?;
+    let mut stdout = BufReader::new(child.stdout.take().context("no stdout")?);
+
+    // A frame with a bad version is still forwarded byte-for-byte.
+    let bad = r#"{"jsonrpc":"1.0","id":"7","method":"tools/list"}"#;
+    stdin.write_all(format!("{bad}\n").as_bytes()).await?;
+    stdin.flush().await?;
+    let mut echoed = String::new();
+    stdout.read_line(&mut echoed).await?;
+    assert_eq!(echoed.trim(), bad, "frame must still be forwarded");
+
+    drop(stdin);
+    let _status = child.wait().await?;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+
+    let conn = Connection::open(&db_path)?;
+    let count: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM schema_violations WHERE server_name = ?1 AND code = 'bad_version'",
+        ["schema-test"],
+        |row| row.get(0),
+    )?;
+    assert!(count >= 1, "bad_version violation should be persisted");
+    Ok(())
+}

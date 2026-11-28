@@ -27,6 +27,7 @@ src/
 
 1. **Host stdin → child stdin.** Each line is parsed first (id, method, tool name, token estimate, byte count, redacted preview) and recorded in a `Arc<tokio::sync::Mutex<HashMap<id, PendingCall>>>` *before* being written to the child. This ordering avoids a race where a fast response arrives before the pending call exists. Forwarding is a single `write_all` + `flush`, so a line is never duplicated or held back.
 2. **Child stdout → host stdout.** Each line is written byte-for-byte to the host immediately. The response's `id` matches a pending call; duration, token counts, error status, and previews are assembled into an `RpcRecord` and written synchronously to SQLite.
+   Both tasks also run `jsonrpc::validate_frame` on each parsed line. Violations (bad version, invalid method/params/id, response with both result and error, unknown frame type, malformed JSON) are recorded to a separate `schema_violations` table with a redacted raw preview. Validation is advisory and never delays forwarding.
 3. **Child stderr → host stderr.** Forwarded verbatim so chatty children cannot fill the pipe buffer and deadlock.
 
 The proxy waits for all three tasks, then reaps the child.
@@ -43,14 +44,17 @@ From [SPEC.md](../SPEC.md):
 
 ## Database schema
 
-One table, `rpc_calls`, with session/server/rpc ids, method and tool name, `started_at_ms`, `duration_ms`, request/response bytes and tokens, error flag and message, and optional previews. Indexes on `(server_name, started_at_ms DESC)` and `tool_name`.
+`rpc_calls` holds session/server/rpc ids, method and tool name, `started_at_ms`, `duration_ms`, request/response bytes and tokens, error flag and message, and optional previews. A second table, `schema_violations`, holds direction, violation code, detail, redacted preview, and timestamp. Indexes cover `(server_name, started_at_ms DESC)`, `tool_name`, and the violation server/time pair.
 
 Query helpers:
 
 - `server_summary(server, since)` — counts, token totals, average and p95 latency, error count.
 - `tool_summary(server, since)` — same per tool, with p95 and error counts computed separately.
 - `recent_calls(limit, server, errors_only)` — newest first.
+- `recent_violations(limit, server)` / `violation_count(server, since)` — schema violations.
 - `prune(older_than_ms)` — delete and VACUUM.
+
+Both summary structs carry `avg_duration_ms`, `p50_duration_ms`, and `p95_duration_ms`; percentiles are computed from sorted per-server and per-tool durations.
 
 ## Token estimation
 

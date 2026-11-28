@@ -65,6 +65,8 @@ enum Commands {
         server: Option<String>,
         #[arg(long = "errors-only")]
         errors_only: bool,
+        #[arg(long = "violations", help = "Show recorded JSON-RPC schema violations")]
+        violations: bool,
     },
     /// Delete telemetry older than the given duration and VACUUM.
     Prune {
@@ -103,7 +105,8 @@ fn main() -> Result<()> {
             n,
             server,
             errors_only,
-        } => cli_tail::run(&db_path, n, server.as_deref(), errors_only),
+            violations,
+        } => cli_tail::run(&db_path, n, server.as_deref(), errors_only, violations),
         Commands::Prune { older_than } => cli_prune::run(&db_path, &older_than),
         Commands::Init { config_file } => cli_init::run(&config_file),
         Commands::Mcp {} => cli_mcp::run(&db_path),

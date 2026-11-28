@@ -11,6 +11,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Documentation suite under `docs/`: usage, MCP reference, architecture, and troubleshooting guides.
 - Repository metadata: issue and pull-request templates, Dependabot configuration, CI workflow, contributing guide, and changelog.
 
+### Added
+
+- p50 latency alongside p95 in `stats`, `top`, and the MCP `get_mcp_stats` payload.
+- JSON-RPC 2.0 schema-violation detection and storage, with `mcpspy tail --violations` and a violation count in `stats` / `get_mcp_stats`.
+
 ### Changed
 
 - Upgraded `ratatui` to 0.30.2 and `crossterm` to 0.29, pulling patched `lru` 0.18 and resolving RUSTSEC-2026-0002.

@@ -62,7 +62,7 @@ mcpspy stats [--server NAME] [--since DURATION] [--json]
 | `--since DURATION` | `24h` | Time window ending now. |
 | `--json` | off | Emit `{ "servers": [...], "tools": [...] }` instead of a table. |
 
-The table reports calls, request/response tokens, average and p95 latency, and error counts per server and per tool. Results are sorted by call count descending.
+The table reports calls, request/response tokens, average, p50 and p95 latency, and error counts per server and per tool. It also shows the number of schema violations in the window. Results are sorted by call count descending.
 
 Durations accept one or more `<number><unit>` segments with units `ms`, `s`, `m`, `h`, `d`, `w`. Segments may be separated by whitespace:
 
@@ -85,8 +85,13 @@ mcpspy tail [-n N] [--server NAME] [--errors-only]
 | `-n`, `--n N` | `20` | Maximum number of rows. |
 | `--server NAME` | all | Filter to one server label. |
 | `--errors-only` | off | Show only calls with errors. |
+| `--violations` | off | Show recorded JSON-RPC schema violations instead of calls. |
 
-Columns: timestamp, server, method, tool, duration, request/response tokens, and an `ERR` marker.
+Columns: timestamp, server, method, tool, duration, request/response tokens, and an `ERR` marker. With `--violations`, the columns are timestamp, server, direction, id, code, and detail.
+
+```bash
+mcpspy tail --violations -n 50
+```
 
 ## `prune` — delete old telemetry
 

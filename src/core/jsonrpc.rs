@@ -40,6 +40,89 @@ impl JsonRpcCorrelator {
     }
 }
 
+/// A schema violation found in a JSON-RPC 2.0 frame.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Violation {
+    /// Machine-readable code, e.g. `bad_version`.
+    pub code: &'static str,
+    /// Human-readable detail for storage and reporting.
+    pub detail: String,
+}
+
+fn violation(code: &'static str, detail: impl Into<String>) -> Violation {
+    Violation {
+        code,
+        detail: detail.into(),
+    }
+}
+
+/// Validate a parsed JSON-RPC 2.0 frame without mutating or blocking it.
+///
+/// An empty result means the frame is schema-valid. Validation is advisory:
+/// the proxy always forwards the raw line even when violations are found.
+pub fn validate_frame(value: &serde_json::Value) -> Vec<Violation> {
+    let mut found = Vec::new();
+
+    match value.get("jsonrpc").and_then(|v| v.as_str()) {
+        Some("2.0") => {}
+        Some(other) => found.push(violation("bad_version", format!("jsonrpc={other}"))),
+        None => found.push(violation("missing_version", "jsonrpc field is missing")),
+    }
+
+    let has_method = value.get("method").is_some();
+    let has_result = value.get("result").is_some();
+    let has_error = value.get("error").is_some();
+
+    if has_result && has_error {
+        found.push(violation(
+            "both_result_and_error",
+            "response has both result and error",
+        ));
+    }
+
+    if has_method {
+        let empty = value
+            .get("method")
+            .and_then(|v| v.as_str())
+            .map(str::is_empty)
+            .unwrap_or(true);
+        if empty {
+            found.push(violation(
+                "invalid_method",
+                "method is missing or not a non-empty string",
+            ));
+        }
+        if let Some(params) = value.get("params")
+            && !params.is_object()
+            && !params.is_array()
+        {
+            found.push(violation(
+                "invalid_params",
+                "params must be an object or array",
+            ));
+        }
+    } else if !has_result && !has_error {
+        found.push(violation(
+            "unknown_frame_type",
+            "frame has neither method, result, nor error",
+        ));
+    }
+
+    if let Some(id) = value.get("id")
+        && !matches!(
+            id,
+            serde_json::Value::String(_) | serde_json::Value::Number(_) | serde_json::Value::Null
+        )
+    {
+        found.push(violation(
+            "invalid_id",
+            "id must be a string, number, or null",
+        ));
+    }
+
+    found
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -83,5 +166,58 @@ mod tests {
         let c2 = c1.clone();
         assert_eq!(c2.pending_count(), 1);
         assert!(c2.match_response("1").is_some());
+    }
+
+    fn codes(value: serde_json::Value) -> Vec<&'static str> {
+        validate_frame(&value).into_iter().map(|v| v.code).collect()
+    }
+
+    #[test]
+    fn valid_request_has_no_violations() {
+        let v = serde_json::json!({
+            "jsonrpc": "2.0", "id": "1", "method": "tools/call",
+            "params": { "name": "read_file" }
+        });
+        assert!(codes(v).is_empty());
+    }
+
+    #[test]
+    fn valid_response_has_no_violations() {
+        let v = serde_json::json!({"jsonrpc": "2.0", "id": 1, "result": {}});
+        assert!(codes(v).is_empty());
+    }
+
+    #[test]
+    fn invalid_version_is_reported() {
+        let v = serde_json::json!({"jsonrpc": "1.0", "id": "1", "method": "tools/list"});
+        assert!(codes(v).contains(&"bad_version"));
+        let v = serde_json::json!({"id": "1", "method": "tools/list"});
+        assert!(codes(v).contains(&"missing_version"));
+    }
+
+    #[test]
+    fn response_with_result_and_error_is_reported() {
+        let v = serde_json::json!({
+            "jsonrpc": "2.0", "id": "1", "result": {}, "error": {"code": -1, "message": "x"}
+        });
+        assert!(codes(v).contains(&"both_result_and_error"));
+    }
+
+    #[test]
+    fn invalid_params_and_id_are_reported() {
+        let v = serde_json::json!({
+            "jsonrpc": "2.0", "id": true, "method": "tools/list", "params": "oops"
+        });
+        let found = codes(v);
+        assert!(found.contains(&"invalid_params"), "{found:?}");
+        assert!(found.contains(&"invalid_id"), "{found:?}");
+    }
+
+    #[test]
+    fn empty_method_and_unknown_frame_are_reported() {
+        let v = serde_json::json!({"jsonrpc": "2.0", "id": "1", "method": ""});
+        assert!(codes(v).contains(&"invalid_method"));
+        let v = serde_json::json!({"jsonrpc": "2.0", "id": "1"});
+        assert!(codes(v).contains(&"unknown_frame_type"));
     }
 }

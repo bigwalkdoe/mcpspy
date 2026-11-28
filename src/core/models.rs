@@ -54,6 +54,7 @@ pub struct ServerSummary {
     pub total_req_tokens: i64,
     pub total_resp_tokens: i64,
     pub avg_duration_ms: f64,
+    pub p50_duration_ms: f64,
     pub p95_duration_ms: f64,
     pub error_count: i64,
 }
@@ -67,6 +68,7 @@ pub struct ToolSummary {
     pub total_req_tokens: i64,
     pub total_resp_tokens: i64,
     pub avg_duration_ms: f64,
+    pub p50_duration_ms: f64,
     pub p95_duration_ms: f64,
     pub error_count: i64,
 }
@@ -82,6 +84,23 @@ pub struct RecentCall {
     pub req_tokens: i64,
     pub resp_tokens: i64,
     pub is_error: bool,
+}
+
+/// A JSON-RPC 2.0 schema violation observed while proxying a frame.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SchemaViolation {
+    pub session_id: String,
+    pub server_name: String,
+    pub rpc_id: Option<String>,
+    /// `request` or `response`.
+    pub direction: String,
+    /// Machine-readable violation code, e.g. `bad_version`.
+    pub code: String,
+    /// Human-readable detail about the violation.
+    pub detail: String,
+    /// Redacted raw-frame preview (omitted with `--no-payloads`).
+    pub raw_preview: Option<String>,
+    pub started_at_ms: i64,
 }
 
 /// Pending outbound call awaiting its response (used by the JSON-RPC correlator).
