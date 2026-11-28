@@ -18,7 +18,7 @@ pub fn run(db_path: &str, older_than: &str) -> Result<()> {
 
     let rt = tokio::runtime::Runtime::new()?;
     let deleted = rt.block_on(db.prune(cutoff))?;
-    println!("Pruned {deleted} record(s) older than {older_than}.");
+    println!("Pruned {deleted} record(s)/violation(s) older than {older_than}.");
     Ok(())
 }
 

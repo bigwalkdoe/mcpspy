@@ -52,7 +52,7 @@ Query helpers:
 - `tool_summary(server, since)` — same per tool, with p95 and error counts computed separately.
 - `recent_calls(limit, server, errors_only)` — newest first.
 - `recent_violations(limit, server)` / `violation_count(server, since)` — schema violations.
-- `prune(older_than_ms)` — delete and VACUUM.
+- `prune(older_than_ms)` — delete old rows from both tables and VACUUM.
 
 Both summary structs carry `avg_duration_ms`, `p50_duration_ms`, and `p95_duration_ms`; percentiles are computed from sorted per-server and per-tool durations.
 

@@ -472,12 +472,16 @@ impl TelemetryDb {
         let db_path = self.db_path.clone();
         tokio::task::spawn_blocking(move || -> rusqlite::Result<u64> {
             let conn = open_conn(&db_path)?;
-            let deleted = conn.execute(
+            let calls = conn.execute(
                 "DELETE FROM rpc_calls WHERE started_at_ms < ?1",
                 rusqlite::params![older_than_ms],
             )?;
+            let violations = conn.execute(
+                "DELETE FROM schema_violations WHERE started_at_ms < ?1",
+                rusqlite::params![older_than_ms],
+            )?;
             conn.execute_batch("VACUUM;")?;
-            Ok(deleted as u64)
+            Ok((calls + violations) as u64)
         })
         .await
         .map_err(|e| anyhow::anyhow!("spawn_blocking failed: {e}"))?
@@ -806,5 +810,61 @@ mod tests {
         assert_eq!(found.len(), 2);
         let count = db.violation_count(None, None).await.unwrap();
         assert_eq!(count, 2);
+    }
+
+    #[tokio::test]
+    async fn test_prune_also_removes_old_violations() {
+        let db = setup_db().await;
+        let now = chrono::Utc::now().timestamp_millis();
+        let old = now - 100_000;
+
+        db.record(RpcRecord {
+            session_id: "s".into(),
+            server_name: "srv".into(),
+            rpc_id: None,
+            method: "initialize".into(),
+            tool_name: None,
+            started_at_ms: old,
+            duration_ms: 1.0,
+            req_bytes: 10,
+            resp_bytes: 10,
+            req_tokens: 2,
+            resp_tokens: 2,
+            is_error: false,
+            error_message: None,
+            req_preview: None,
+            resp_preview: None,
+        })
+        .unwrap();
+        db.record_violation(SchemaViolation {
+            session_id: "s".into(),
+            server_name: "srv".into(),
+            rpc_id: None,
+            direction: "request".into(),
+            code: "bad_version".into(),
+            detail: "x".into(),
+            raw_preview: None,
+            started_at_ms: old,
+        })
+        .unwrap();
+        db.record_violation(SchemaViolation {
+            session_id: "s".into(),
+            server_name: "srv".into(),
+            rpc_id: None,
+            direction: "request".into(),
+            code: "bad_version".into(),
+            detail: "x".into(),
+            raw_preview: None,
+            started_at_ms: now,
+        })
+        .unwrap();
+
+        let deleted = db.prune(now - 50_000).await.unwrap();
+        assert_eq!(
+            deleted, 2,
+            "one call and one old violation should be deleted"
+        );
+        let remaining = db.recent_violations(10, None).await.unwrap();
+        assert_eq!(remaining.len(), 1);
     }
 }

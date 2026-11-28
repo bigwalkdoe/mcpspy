@@ -4,6 +4,7 @@
 [![docs.rs](https://docs.rs/mcpspy/badge.svg)](https://docs.rs/mcpspy)
 [![CI](https://github.com/bigwalkdoe/mcpspy/actions/workflows/ci.yml/badge.svg)](https://github.com/bigwalkdoe/mcpspy/actions/workflows/ci.yml)
 [![license](https://img.shields.io/crates/l/mcpspy.svg)](https://crates.io/crates/mcpspy)
+[![mcpspy MCP server](https://mcprush.com/badge/mcpspy-mcp/card.svg)](https://mcprush.com/to/mcpspy-mcp?ref=badge)
 
 A zero-config, local-first **MCP Traffic Inspector, Latency Profiler & Token Auditor** in a single Rust binary.
 
@@ -131,6 +132,8 @@ The SQLite database (`~/.mcpspy/telemetry.db` by default, override with `--db`) 
 - Malformed JSON lines are forwarded immediately and never block the MCP session.
 - Secret patterns are redacted **before** payload previews are persisted.
 - `--no-payloads` stores metrics only — no request or response text is saved.
+
+MCP Registry: `mcp-name: io.github.bigwalkdoe/mcpspy`
 
 ## Documentation
 

@@ -99,7 +99,7 @@ mcpspy tail --violations -n 50
 mcpspy prune --older-than DURATION
 ```
 
-Deletes records started before `now - DURATION`, then runs `VACUUM`. Prints the number of deleted rows.
+Deletes call records and schema violations started before `now - DURATION`, then runs `VACUUM`. Prints the combined number of deleted rows.
 
 ```bash
 mcpspy prune --older-than 7d
