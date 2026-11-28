@@ -1,0 +1,25 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Documentation suite under `docs/`: usage, MCP reference, architecture, and troubleshooting guides.
+- Repository metadata: issue and pull-request templates, Dependabot configuration, CI workflow, contributing guide, and changelog.
+
+## [0.1.0] - 2026-11-28
+
+### Added
+
+- Transparent stdio proxy (`mcpspy wrap`) with byte-for-byte frame forwarding, malformed-JSON pass-through, and request/response correlation by JSON-RPC id.
+- Child stderr forwarding to host stderr.
+- WAL-mode SQLite telemetry store with concurrent writes, token/latency accounting, and secret redaction on stored payload previews and error messages.
+- CLI analytics: `stats` (table and JSON), `tail`, `prune`, and `init` for auto-wrapping MCP configs.
+- Live `ratatui` dashboard (`mcpspy top`, feature `tui`).
+- Self-inspecting `rmcp` stdio server (`mcpspy mcp`, feature `mcp`) exposing `get_mcp_stats` and `get_slow_calls`.
+- Compound duration parsing such as `1h30m` and `2d12h`.
+- End-to-end proxy tests and unit tests (48 passing).

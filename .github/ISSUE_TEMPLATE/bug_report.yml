@@ -1,0 +1,56 @@
+name: Bug report
+description: Report incorrect proxying, telemetry, redaction, or CLI/MCP behavior
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for the report. Strip real secrets and private telemetry before pasting anything here.
+  - type: input
+    id: version
+    attributes:
+      label: mcpspy version
+      description: Output of `mcpspy --version`, or the crates.io version you installed.
+      placeholder: mcpspy 0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: interface
+    attributes:
+      label: Where did it happen?
+      options:
+        - wrap proxy
+        - stats / tail / prune
+        - init
+        - top (TUI)
+        - mcp server
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Include the command or MCP call and the unexpected output.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Reproduction steps
+      description: A minimal wrapped command and sample JSON-RPC lines are ideal; include OS if line endings may matter.
+    validations:
+      required: false
+  - type: textarea
+    id: telemetry
+    attributes:
+      label: Redacted telemetry excerpt
+      description: Optional `mcpspy tail` rows with any secrets removed.
+    validations:
+      required: false

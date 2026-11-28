@@ -1,0 +1,34 @@
+name: Feature request
+description: Suggest a new CLI report, telemetry field, redaction pattern, or MCP tool
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the MCP workflow or reporting gap that mcpspy currently handles poorly.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Sketch the command/tool name, inputs, defaults, and output you have in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+    validations:
+      required: false
+  - type: checkboxes
+    id: invariants
+    attributes:
+      label: Architecture check
+      options:
+        - label: This can be implemented in `src/core/` without UI or transport coupling
+          required: false
+        - label: It preserves byte-for-byte `stdout` forwarding and secret redaction
+          required: false

@@ -1,13 +1,19 @@
 //! Self-inspecting MCP server over stdio (`mcpspy mcp`).
 
 use anyhow::Result;
-use mcpspy::core::db::TelemetryDb;
+#[cfg(any(feature = "mcp", test))]
 use mcpspy::core::models::{RecentCall, ServerSummary, ToolSummary};
-use serde::Deserialize;
+#[cfg(any(feature = "mcp", test))]
 use serde_json::{json, Value};
+#[cfg(feature = "mcp")]
+use mcpspy::core::db::TelemetryDb;
+#[cfg(feature = "mcp")]
+use serde::Deserialize;
+#[cfg(feature = "mcp")]
 use std::path::Path;
 
 /// Build the JSON payload returned by the `get_mcp_stats` tool.
+#[cfg(any(feature = "mcp", test))]
 pub fn stats_payload(servers: &[ServerSummary], tools: &[ToolSummary]) -> Value {
     json!({
         "servers": servers,
@@ -16,6 +22,7 @@ pub fn stats_payload(servers: &[ServerSummary], tools: &[ToolSummary]) -> Value 
 }
 
 /// Build the JSON payload returned by the `get_slow_calls` tool.
+#[cfg(any(feature = "mcp", test))]
 pub fn slow_calls_payload(calls: &[RecentCall]) -> Value {
     json!({ "calls": calls })
 }

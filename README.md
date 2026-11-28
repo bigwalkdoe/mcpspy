@@ -1,5 +1,10 @@
 # mcpspy
 
+[![crates.io](https://img.shields.io/crates/v/mcpspy.svg)](https://crates.io/crates/mcpspy)
+[![docs.rs](https://docs.rs/mcpspy/badge.svg)](https://docs.rs/mcpspy)
+[![CI](https://github.com/bigwalkdoe/mcpspy/actions/workflows/ci.yml/badge.svg)](https://github.com/bigwalkdoe/mcpspy/actions/workflows/ci.yml)
+[![license](https://img.shields.io/crates/l/mcpspy.svg)](https://crates.io/crates/mcpspy)
+
 A zero-config, local-first **MCP Traffic Inspector, Latency Profiler & Token Auditor** in a single Rust binary.
 
 `mcpspy` wraps any stdio MCP server transparently, forwards JSON-RPC 2.0 frames byte-for-byte with sub-millisecond overhead, and records latency, token usage, errors, and redacted payload previews into a local SQLite database. It never writes diagnostics to `stdout` in proxy mode, so it is a drop-in replacement for an MCP server command in OpenCode, Claude Code, or Cursor.
@@ -125,6 +130,14 @@ The SQLite database (`~/.mcpspy/telemetry.db` by default, override with `--db`) 
 - Malformed JSON lines are forwarded immediately and never block the MCP session.
 - Secret patterns are redacted **before** payload previews are persisted.
 - `--no-payloads` stores metrics only — no request or response text is saved.
+
+## Documentation
+
+- [Usage guide](docs/usage.md) — every command, flag, and duration syntax.
+- [MCP and agent reference](docs/mcp.md) — self-inspection tools and host registration.
+- [Architecture guide](docs/architecture.md) — modules, data flow, invariants, and schema.
+- [Troubleshooting](docs/troubleshooting.md) — symptom-first fixes.
+- [SPEC.md](SPEC.md), [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

@@ -3,15 +3,22 @@
 //! Pure formatting helpers live here alongside the interactive event loop so
 //! the data-to-text transformation can be tested without a terminal.
 
+#[cfg(any(feature = "tui", test))]
 use crate::cli_util::{format_duration_ms, format_token_count};
 use anyhow::Result;
-use mcpspy::core::db::TelemetryDb;
+#[cfg(any(feature = "tui", test))]
 use mcpspy::core::models::{RecentCall, ServerSummary, ToolSummary};
+#[cfg(feature = "tui")]
+use mcpspy::core::db::TelemetryDb;
+#[cfg(feature = "tui")]
 use std::io::stdout;
+#[cfg(feature = "tui")]
 use std::path::Path;
+#[cfg(feature = "tui")]
 use std::time::Duration;
 
 /// Format the per-server section as display lines (with token-burn bars).
+#[cfg(any(feature = "tui", test))]
 pub fn server_lines(servers: &[ServerSummary]) -> Vec<String> {
     let totals: Vec<i64> = servers
         .iter()
@@ -40,6 +47,7 @@ pub fn server_lines(servers: &[ServerSummary]) -> Vec<String> {
 }
 
 /// Format the per-tool section as display lines.
+#[cfg(any(feature = "tui", test))]
 pub fn tool_lines(tools: &[ToolSummary]) -> Vec<String> {
     tools
         .iter()
@@ -58,6 +66,7 @@ pub fn tool_lines(tools: &[ToolSummary]) -> Vec<String> {
 }
 
 /// Format the recent-calls section as display lines.
+#[cfg(any(feature = "tui", test))]
 pub fn recent_lines(calls: &[RecentCall]) -> Vec<String> {
     calls
         .iter()
