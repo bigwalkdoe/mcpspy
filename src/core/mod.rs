@@ -12,7 +12,7 @@ pub mod redactor;
 pub mod tokens;
 
 pub use db::TelemetryDb;
-pub use models::{RpcRecord, ServerSummary, ToolSummary, RecentCall};
+pub use models::{RecentCall, RpcRecord, ServerSummary, ToolSummary};
 pub use proxy::run_proxy;
 pub use redactor::Redactor;
 pub use tokens::TokenEstimator;

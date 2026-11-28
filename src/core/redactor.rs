@@ -28,7 +28,8 @@ impl Redactor {
                 // Generic "key=..." or "password=..." or "secret=..." values
                 Regex::new(r"(?i)(api[_-]?key|secret|password|token)\s*[:=]\s*[\S]+").unwrap(),
                 // Database connection strings with embedded credentials
-                Regex::new(r"(?i)(postgres|postgresql|mongodb|mysql|redis)://[^:@\s]+:[^:@\s]+@").unwrap(),
+                Regex::new(r"(?i)(postgres|postgresql|mongodb|mysql|redis)://[^:@\s]+:[^:@\s]+@")
+                    .unwrap(),
             ],
         }
     }

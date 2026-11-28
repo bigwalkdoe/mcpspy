@@ -7,19 +7,22 @@
 use anyhow::Result;
 use clap::{Parser, Subcommand};
 
-mod cli_util;
-mod cli_wrap;
+mod cli_init;
+mod cli_mcp;
+mod cli_prune;
 mod cli_stats;
 mod cli_tail;
-mod cli_prune;
-mod cli_init;
 mod cli_top;
-mod cli_mcp;
-mod tui;
+mod cli_util;
+mod cli_wrap;
 mod mcp;
+mod tui;
 
 #[derive(Parser, Debug)]
-#[command(name = "mcpspy", about = "MCP traffic inspector, latency profiler & token auditor")]
+#[command(
+    name = "mcpspy",
+    about = "MCP traffic inspector, latency profiler & token auditor"
+)]
 struct Cli {
     #[command(subcommand)]
     command: Commands,
@@ -69,9 +72,7 @@ enum Commands {
         older_than: String,
     },
     /// Auto-wrap existing MCP server commands in a config file.
-    Init {
-        config_file: String,
-    },
+    Init { config_file: String },
     /// Self-inspecting MCP server over stdio.
     Mcp {},
 }
@@ -87,16 +88,22 @@ fn main() -> Result<()> {
     let db_path = cli_util::expand_tilde(&cli.db.unwrap_or_default());
 
     match cli.command {
-        Commands::Wrap { name, no_payloads, cmd } => {
-            cli_wrap::run(&name, &db_path, no_payloads, &cmd)
-        }
-        Commands::Stats { server, since, json } => {
-            cli_stats::run(&db_path, server.as_deref(), &since, json)
-        }
+        Commands::Wrap {
+            name,
+            no_payloads,
+            cmd,
+        } => cli_wrap::run(&name, &db_path, no_payloads, &cmd),
+        Commands::Stats {
+            server,
+            since,
+            json,
+        } => cli_stats::run(&db_path, server.as_deref(), &since, json),
         Commands::Top {} => cli_top::run(&db_path),
-        Commands::Tail { n, server, errors_only } => {
-            cli_tail::run(&db_path, n, server.as_deref(), errors_only)
-        }
+        Commands::Tail {
+            n,
+            server,
+            errors_only,
+        } => cli_tail::run(&db_path, n, server.as_deref(), errors_only),
         Commands::Prune { older_than } => cli_prune::run(&db_path, &older_than),
         Commands::Init { config_file } => cli_init::run(&config_file),
         Commands::Mcp {} => cli_mcp::run(&db_path),

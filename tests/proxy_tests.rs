@@ -45,16 +45,9 @@ async fn proxy_round_trip_and_telemetry() -> Result<()> {
         .spawn()
         .context("failed to spawn mcpspy wrap")?;
 
-    let mut child_stdin = child
-        .stdin
-        .take()
-        .context("failed to open child stdin")?;
-    let mut child_stdout = BufReader::new(
-        child
-            .stdout
-            .take()
-            .context("failed to open child stdout")?,
-    );
+    let mut child_stdin = child.stdin.take().context("failed to open child stdin")?;
+    let mut child_stdout =
+        BufReader::new(child.stdout.take().context("failed to open child stdout")?);
 
     // Helper to send a request and read the response
     async fn send_and_recv(
@@ -103,7 +96,10 @@ async fn proxy_round_trip_and_telemetry() -> Result<()> {
     drop(child_stdin);
 
     // Wait for mcpspy to exit
-    let _status = child.wait().await.context("mcpspy wrap exited with error")?;
+    let _status = child
+        .wait()
+        .await
+        .context("mcpspy wrap exited with error")?;
 
     // Give the background SQLite writer time to flush
     tokio::time::sleep(Duration::from_millis(300)).await;
@@ -184,16 +180,9 @@ async fn proxy_passthrough_resilience() -> Result<()> {
         .spawn()
         .context("failed to spawn mcpspy wrap")?;
 
-    let mut child_stdin = child
-        .stdin
-        .take()
-        .context("failed to open child stdin")?;
-    let mut child_stdout = BufReader::new(
-        child
-            .stdout
-            .take()
-            .context("failed to open child stdout")?,
-    );
+    let mut child_stdin = child.stdin.take().context("failed to open child stdin")?;
+    let mut child_stdout =
+        BufReader::new(child.stdout.take().context("failed to open child stdout")?);
 
     // Send malformed JSON — should be forwarded as-is (pass-through)
     let malformed = "this is not json";
@@ -203,7 +192,11 @@ async fn proxy_passthrough_resilience() -> Result<()> {
 
     let mut resp = String::new();
     child_stdout.read_line(&mut resp).await?;
-    assert_eq!(resp.trim(), malformed, "malformed line should be forwarded byte-for-byte");
+    assert_eq!(
+        resp.trim(),
+        malformed,
+        "malformed line should be forwarded byte-for-byte"
+    );
 
     // Send valid JSON-RPC after the malformed line — session should still work
     let valid_req = r#"{"jsonrpc":"2.0","id":"99","method":"initialize","params":{}}"#;
@@ -217,19 +210,23 @@ async fn proxy_passthrough_resilience() -> Result<()> {
     assert_eq!(resp_val.get("id").and_then(|v| v.as_str()), Some("99"));
 
     drop(child_stdin);
-    let _status = child.wait().await.context("mcpspy wrap exited with error")?;
+    let _status = child
+        .wait()
+        .await
+        .context("mcpspy wrap exited with error")?;
 
     tokio::time::sleep(Duration::from_millis(300)).await;
 
     // Verify the malformed line was NOT recorded as a valid call (it has no id/method)
     // but the valid one was
     let conn = Connection::open(&db_path)?;
-    let mut stmt = conn.prepare(
-        "SELECT COUNT(*) FROM rpc_calls WHERE server_name = ?1",
-    )?;
+    let mut stmt = conn.prepare("SELECT COUNT(*) FROM rpc_calls WHERE server_name = ?1")?;
     let count: i64 = stmt.query_row([&"resilience-test"], |row| row.get(0))?;
     // At minimum the valid initialize call was recorded
-    assert!(count >= 1, "valid call should be recorded even after malformed line");
+    assert!(
+        count >= 1,
+        "valid call should be recorded even after malformed line"
+    );
 
     Ok(())
 }
@@ -319,6 +316,9 @@ async fn proxy_redacts_secrets_in_error_messages() -> Result<()> {
         !message.contains("sk-abcdefghijklmnopqrstuvwxyz1234"),
         "secret leaked into error_message: {message:?}"
     );
-    assert!(message.contains("[REDACTED]"), "expected redaction: {message:?}");
+    assert!(
+        message.contains("[REDACTED]"),
+        "expected redaction: {message:?}"
+    );
     Ok(())
 }

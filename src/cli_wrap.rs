@@ -30,9 +30,10 @@ pub fn run(name: &str, db_path: &str, no_payloads: bool, cmd: &[String]) -> Resu
 
     // Run the proxy on the Tokio runtime
     let rt = tokio::runtime::Runtime::new()?;
-    let proxy_result = rt.block_on(async move {
-        run_proxy(program, args, name, &session_id, &db, no_payloads).await
-    });
+    let proxy_result =
+        rt.block_on(
+            async move { run_proxy(program, args, name, &session_id, &db, no_payloads).await },
+        );
 
     // Give extra time for final flush after the runtime stops
     rt.block_on(async move {

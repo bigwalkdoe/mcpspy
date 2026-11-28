@@ -48,7 +48,11 @@ impl TokenEstimator {
     }
 
     /// Estimate tokens and return a redacted, truncated preview.
-    pub fn estimate_with_preview(&self, text: &str, max_preview: usize) -> (TokenEstimate, Option<String>) {
+    pub fn estimate_with_preview(
+        &self,
+        text: &str,
+        max_preview: usize,
+    ) -> (TokenEstimate, Option<String>) {
         let estimate = self.estimate(text);
         let preview = preview_global(text, max_preview);
         (estimate, preview)
@@ -85,7 +89,8 @@ mod tests {
     #[test]
     fn preview_is_redacted() {
         let e = TokenEstimator::new();
-        let (_est, preview) = e.estimate_with_preview("sk-abcdef1234567890abcdef1234567890abcdef", 100);
+        let (_est, preview) =
+            e.estimate_with_preview("sk-abcdef1234567890abcdef1234567890abcdef", 100);
         assert!(preview.is_some());
         assert!(!preview.unwrap().contains("sk-abcdef"));
     }

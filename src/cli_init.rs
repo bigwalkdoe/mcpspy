@@ -1,6 +1,6 @@
 //! `mcpspy init` — auto-wrap existing MCP config (Phase 3).
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use serde_json::Value;
 
 /// Find the MCP server map in a config and wrap each unwrapped server command.
@@ -24,7 +24,10 @@ pub fn wrap_servers(root: &mut Value) -> Result<usize> {
         let Some(obj) = entry.as_object_mut() else {
             continue;
         };
-        let Some(command) = obj.get("command").and_then(|v| v.as_str()).map(str::to_string)
+        let Some(command) = obj
+            .get("command")
+            .and_then(|v| v.as_str())
+            .map(str::to_string)
         else {
             continue;
         };
@@ -65,24 +68,21 @@ pub fn wrap_servers(root: &mut Value) -> Result<usize> {
 /// Open a config file, back it up, wrap its MCP servers, and write it back.
 pub fn run(config_file: &str) -> Result<()> {
     let path = std::path::Path::new(config_file);
-    let text = std::fs::read_to_string(path)
-        .with_context(|| format!("failed to read {config_file}"))?;
-    let mut root: Value = serde_json::from_str(&text)
-        .with_context(|| format!("{config_file} is not valid JSON"))?;
+    let text =
+        std::fs::read_to_string(path).with_context(|| format!("failed to read {config_file}"))?;
+    let mut root: Value =
+        serde_json::from_str(&text).with_context(|| format!("{config_file} is not valid JSON"))?;
 
     let count = wrap_servers(&mut root)?;
 
     let backup = format!("{config_file}.bak");
-    std::fs::copy(path, &backup)
-        .with_context(|| format!("failed to create backup {backup}"))?;
+    std::fs::copy(path, &backup).with_context(|| format!("failed to create backup {backup}"))?;
 
     let pretty = serde_json::to_string_pretty(&root)?;
     std::fs::write(path, format!("{pretty}\n"))
         .with_context(|| format!("failed to write {config_file}"))?;
 
-    println!(
-        "Wrapped {count} MCP server(s) in {config_file} (backup: {backup})."
-    );
+    println!("Wrapped {count} MCP server(s) in {config_file} (backup: {backup}).");
     Ok(())
 }
 

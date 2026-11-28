@@ -74,8 +74,8 @@ pub fn run(db_path: &str, server: Option<&str>, since: &str, json: bool) -> Resu
     let rt = tokio::runtime::Runtime::new()?;
     let mut servers = rt.block_on(db.server_summary(server, Some(since_ms)))?;
     let mut tools = rt.block_on(db.tool_summary(server, Some(since_ms)))?;
-    servers.sort_by(|a, b| b.total_calls.cmp(&a.total_calls));
-    tools.sort_by(|a, b| b.total_calls.cmp(&a.total_calls));
+    servers.sort_by_key(|s| std::cmp::Reverse(s.total_calls));
+    tools.sort_by_key(|t| std::cmp::Reverse(t.total_calls));
 
     let output = if json {
         render_json(&servers, &tools)?

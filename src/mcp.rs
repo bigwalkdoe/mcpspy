@@ -1,14 +1,14 @@
 //! Self-inspecting MCP server over stdio (`mcpspy mcp`).
 
 use anyhow::Result;
-#[cfg(any(feature = "mcp", test))]
-use mcpspy::core::models::{RecentCall, ServerSummary, ToolSummary};
-#[cfg(any(feature = "mcp", test))]
-use serde_json::{json, Value};
 #[cfg(feature = "mcp")]
 use mcpspy::core::db::TelemetryDb;
+#[cfg(any(feature = "mcp", test))]
+use mcpspy::core::models::{RecentCall, ServerSummary, ToolSummary};
 #[cfg(feature = "mcp")]
 use serde::Deserialize;
+#[cfg(any(feature = "mcp", test))]
+use serde_json::{Value, json};
 #[cfg(feature = "mcp")]
 use std::path::Path;
 
@@ -31,7 +31,7 @@ pub fn slow_calls_payload(calls: &[RecentCall]) -> Value {
 mod server {
     use super::*;
     use rmcp::handler::server::wrapper::Parameters;
-    use rmcp::{tool, tool_router, Json, ServerHandler};
+    use rmcp::{Json, ServerHandler, tool, tool_router};
 
     #[derive(Debug, Deserialize, schemars::JsonSchema)]
     pub struct StatsParams {
@@ -55,11 +55,10 @@ mod server {
 
     #[tool_router]
     impl TelemetryServer {
-        #[tool(description = "Get aggregated MCP telemetry: calls, tokens, latency and errors per server and tool")]
-        async fn get_mcp_stats(
-            &self,
-            Parameters(params): Parameters<StatsParams>,
-        ) -> Json<Value> {
+        #[tool(
+            description = "Get aggregated MCP telemetry: calls, tokens, latency and errors per server and tool"
+        )]
+        async fn get_mcp_stats(&self, Parameters(params): Parameters<StatsParams>) -> Json<Value> {
             let hours = params.since_hours.unwrap_or(24).max(0);
             let since = chrono::Utc::now().timestamp_millis() - hours * 3_600_000;
             let servers = self
@@ -76,10 +75,7 @@ mod server {
         }
 
         #[tool(description = "Get the slowest recorded MCP calls with token counts")]
-        async fn get_slow_calls(
-            &self,
-            Parameters(params): Parameters<SlowParams>,
-        ) -> Json<Value> {
+        async fn get_slow_calls(&self, Parameters(params): Parameters<SlowParams>) -> Json<Value> {
             let limit = params.limit.unwrap_or(10).clamp(1, 100);
             let mut calls = self
                 .db
@@ -101,10 +97,7 @@ mod server {
         fn get_info(&self) -> rmcp::model::ServerConfig {
             use rmcp::model::{Implementation, ServerCapabilities, ServerConfig};
             ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
-                .with_server_info(Implementation::new(
-                    "mcpspy",
-                    env!("CARGO_PKG_VERSION"),
-                ))
+                .with_server_info(Implementation::new("mcpspy", env!("CARGO_PKG_VERSION")))
                 .with_instructions("Inspect mcpspy MCP traffic telemetry from this database.")
         }
     }

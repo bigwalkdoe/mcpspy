@@ -3,8 +3,8 @@
 //! Pure data structures — no UI, no CLI, no transport dependencies.
 
 use chrono::{DateTime, Utc};
-use serde::{Deserialize, Serialize};
 use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 
 /// A single recorded JSON-RPC 2.0 call, captured end-to-end by the proxy.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]

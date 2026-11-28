@@ -6,10 +6,10 @@
 #[cfg(any(feature = "tui", test))]
 use crate::cli_util::{format_duration_ms, format_token_count};
 use anyhow::Result;
-#[cfg(any(feature = "tui", test))]
-use mcpspy::core::models::{RecentCall, ServerSummary, ToolSummary};
 #[cfg(feature = "tui")]
 use mcpspy::core::db::TelemetryDb;
+#[cfg(any(feature = "tui", test))]
+use mcpspy::core::models::{RecentCall, ServerSummary, ToolSummary};
 #[cfg(feature = "tui")]
 use std::io::stdout;
 #[cfg(feature = "tui")]
@@ -91,14 +91,14 @@ pub fn run_tui(db_path: &str) -> Result<()> {
     use crossterm::event::{self, Event, KeyCode, KeyEventKind};
     use crossterm::execute;
     use crossterm::terminal::{
-        disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen,
+        EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
     };
+    use ratatui::Terminal;
     use ratatui::backend::CrosstermBackend;
     use ratatui::layout::{Constraint, Layout};
     use ratatui::style::{Color, Modifier, Style};
     use ratatui::text::Line;
     use ratatui::widgets::{Block, Borders, Paragraph};
-    use ratatui::Terminal;
 
     let db = TelemetryDb::open(Path::new(db_path))?;
     let rt = tokio::runtime::Runtime::new()?;
@@ -138,22 +138,23 @@ pub fn run_tui(db_path: &str) -> Result<()> {
                 ])
                 .split(frame.area());
 
-                let title = Paragraph::new(Line::from(" mcpspy — live MCP traffic ")
-                    .style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)));
+                let title = Paragraph::new(
+                    Line::from(" mcpspy — live MCP traffic ").style(
+                        Style::default()
+                            .fg(Color::Cyan)
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                );
                 frame.render_widget(title, chunks[0]);
 
                 let s_lines: Vec<Line> = if cleared {
                     Vec::new()
                 } else {
-                    server_lines(&servers)
-                        .into_iter()
-                        .map(Line::from)
-                        .collect()
+                    server_lines(&servers).into_iter().map(Line::from).collect()
                 };
                 frame.render_widget(
-                    Paragraph::new(s_lines).block(
-                        Block::default().borders(Borders::ALL).title(" Servers "),
-                    ),
+                    Paragraph::new(s_lines)
+                        .block(Block::default().borders(Borders::ALL).title(" Servers ")),
                     chunks[1],
                 );
 
@@ -163,9 +164,8 @@ pub fn run_tui(db_path: &str) -> Result<()> {
                     tool_lines(&tools).into_iter().map(Line::from).collect()
                 };
                 frame.render_widget(
-                    Paragraph::new(t_lines).block(
-                        Block::default().borders(Borders::ALL).title(" Tools "),
-                    ),
+                    Paragraph::new(t_lines)
+                        .block(Block::default().borders(Borders::ALL).title(" Tools ")),
                     chunks[2],
                 );
 

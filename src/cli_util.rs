@@ -1,6 +1,6 @@
 //! Shared CLI helpers (binary-only): path expansion, duration parsing, formatting.
 
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 
 /// Expand a leading `~` in a path to the user's home directory.
 pub fn expand_tilde(path: &str) -> String {
@@ -51,7 +51,10 @@ pub fn parse_duration_ms(s: &str) -> Result<i64> {
             Some(_) => bail!("unknown duration unit in {rest}"),
             None => bail!("duration missing unit at position {i}: {s}"),
         };
-        let second = chars.next().filter(|c| c.is_ascii()).map(|c| c.to_ascii_lowercase());
+        let second = chars
+            .next()
+            .filter(|c| c.is_ascii())
+            .map(|c| c.to_ascii_lowercase());
         let (mult, consumed) = if first == 'm' && second == Some('s') {
             (1, 2)
         } else {
@@ -68,9 +71,11 @@ pub fn parse_duration_ms(s: &str) -> Result<i64> {
         i += consumed;
 
         total = total
-            .checked_add(value.checked_mul(mult).ok_or_else(|| {
-                anyhow::anyhow!("duration too large: {s}")
-            })?)
+            .checked_add(
+                value
+                    .checked_mul(mult)
+                    .ok_or_else(|| anyhow::anyhow!("duration too large: {s}"))?,
+            )
             .ok_or_else(|| anyhow::anyhow!("duration too large: {s}"))?;
         segments += 1;
     }

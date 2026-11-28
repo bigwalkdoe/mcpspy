@@ -46,20 +46,10 @@ pub async fn run_proxy(
         .spawn()
         .with_context(|| format!("failed to spawn {cmd}"))?;
 
-    let mut child_stdin = child
-        .stdin
-        .take()
-        .context("failed to open child stdin")?;
-    let mut child_stdout = BufReader::new(
-        child
-            .stdout
-            .take()
-            .context("failed to open child stdout")?,
-    );
-    let child_stderr = child
-        .stderr
-        .take()
-        .context("failed to open child stderr")?;
+    let mut child_stdin = child.stdin.take().context("failed to open child stdin")?;
+    let mut child_stdout =
+        BufReader::new(child.stdout.take().context("failed to open child stdout")?);
+    let child_stderr = child.stderr.take().context("failed to open child stderr")?;
 
     let host_stdin = tokio::io::stdin();
     let mut host_stdin = BufReader::new(host_stdin);
@@ -101,10 +91,9 @@ pub async fn run_proxy(
                             .duration_since(UNIX_EPOCH)
                             .map(|d| d.as_millis() as i64)
                             .unwrap_or(0);
-                        call_map1
-                            .lock()
-                            .await
-                            .insert(rpc_id.clone(), PendingCall {
+                        call_map1.lock().await.insert(
+                            rpc_id.clone(),
+                            PendingCall {
                                 req_tokens,
                                 req_bytes,
                                 started_at: Instant::now(),
@@ -112,7 +101,8 @@ pub async fn run_proxy(
                                 method,
                                 tool_name,
                                 req_preview,
-                            });
+                            },
+                        );
                     }
 
                     // Forward immediately — never hold back a line
@@ -147,35 +137,35 @@ pub async fn run_proxy(
                     let rpc_id = parse_rpc_id(&line);
                     let resp_tokens = tokenizer2.estimate(&line).estimated_tokens as i64;
                     let is_error = is_error_from_line(&line);
-                    let error_message = error_message_from_line(&line)
-                        .map(|m| redactor2.redact(&m));
+                    let error_message =
+                        error_message_from_line(&line).map(|m| redactor2.redact(&m));
                     let resp_preview = if no_payloads {
                         None
                     } else {
                         redactor2.preview(&line, MAX_PREVIEW_LEN)
                     };
 
-                    if !rpc_id.is_empty() {
-                        if let Some(pending) = call_map2.lock().await.remove(&rpc_id) {
-                            let duration = pending.started_at.elapsed().as_secs_f64() * 1000.0;
-                            let _ = db2.record(RpcRecord {
-                                session_id: session_id_owned.clone(),
-                                server_name: server_name_owned.clone(),
-                                rpc_id: Some(rpc_id),
-                                method: pending.method,
-                                tool_name: pending.tool_name,
-                                started_at_ms: pending.started_at_ms,
-                                duration_ms: duration,
-                                req_bytes: pending.req_bytes,
-                                resp_bytes,
-                                req_tokens: pending.req_tokens,
-                                resp_tokens: resp_tokens,
-                                is_error: is_error,
-                                error_message: error_message,
-                                req_preview: pending.req_preview,
-                                resp_preview: resp_preview,
-                            });
-                        }
+                    if !rpc_id.is_empty()
+                        && let Some(pending) = call_map2.lock().await.remove(&rpc_id)
+                    {
+                        let duration = pending.started_at.elapsed().as_secs_f64() * 1000.0;
+                        let _ = db2.record(RpcRecord {
+                            session_id: session_id_owned.clone(),
+                            server_name: server_name_owned.clone(),
+                            rpc_id: Some(rpc_id),
+                            method: pending.method,
+                            tool_name: pending.tool_name,
+                            started_at_ms: pending.started_at_ms,
+                            duration_ms: duration,
+                            req_bytes: pending.req_bytes,
+                            resp_bytes,
+                            req_tokens: pending.req_tokens,
+                            resp_tokens,
+                            is_error,
+                            error_message,
+                            req_preview: pending.req_preview,
+                            resp_preview,
+                        });
                     }
                 }
                 Err(_) => break,
@@ -231,7 +221,10 @@ fn parse_method(line: &str) -> Option<String> {
         Ok(v) => v,
         Err(_) => return None,
     };
-    value.get("method").and_then(|v| v.as_str()).map(|s| s.to_string())
+    value
+        .get("method")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string())
 }
 
 /// Parse the tool_name from a JSON-RPC request line.

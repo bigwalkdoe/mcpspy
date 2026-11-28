@@ -12,7 +12,7 @@ use std::path::Path;
 /// Default path for the telemetry database.
 pub fn default_db_path() -> std::path::PathBuf {
     dirs::data_dir()
-        .unwrap_or_else(|| std::env::temp_dir())
+        .unwrap_or_else(std::env::temp_dir)
         .join("mcpspy")
         .join("telemetry.db")
 }
@@ -64,10 +64,10 @@ impl TelemetryDb {
     /// Open the database at `path` and init the schema.
     pub fn open(path: &Path) -> anyhow::Result<Self> {
         // Ensure parent directory exists
-        if let Some(parent) = path.parent() {
-            if !parent.as_os_str().is_empty() {
-                std::fs::create_dir_all(parent)?;
-            }
+        if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            std::fs::create_dir_all(parent)?;
         }
 
         let db_path = path.to_path_buf();
@@ -142,7 +142,7 @@ impl TelemetryDb {
     ) -> anyhow::Result<Vec<ServerSummary>> {
         let server = server.map(|s| s.to_string());
         let db_path = self.db_path.clone();
-        let result = tokio::task::spawn_blocking(move || -> rusqlite::Result<Vec<ServerSummary>> {
+        tokio::task::spawn_blocking(move || -> rusqlite::Result<Vec<ServerSummary>> {
             let conn = open_conn(&db_path)?;
 
             let mut sql = String::from(
@@ -200,10 +200,10 @@ impl TelemetryDb {
                     entry.total_calls += calls;
                     entry.total_req_tokens += req_tok;
                     entry.total_resp_tokens += resp_tok;
-                    entry.avg_duration_ms =
-                        (entry.avg_duration_ms * (entry.total_calls - calls) as f64
-                            + avg_dur * calls as f64)
-                            / entry.total_calls as f64;
+                    entry.avg_duration_ms = (entry.avg_duration_ms
+                        * (entry.total_calls - calls) as f64
+                        + avg_dur * calls as f64)
+                        / entry.total_calls as f64;
                     if is_err {
                         entry.error_count += calls;
                     }
@@ -220,8 +220,7 @@ impl TelemetryDb {
         })
         .await
         .map_err(|e| anyhow::anyhow!("spawn_blocking failed: {e}"))?
-        .map_err(|e| anyhow::anyhow!(e));
-        result
+        .map_err(|e| anyhow::anyhow!(e))
     }
 
     /// Per-tool summary per server.
@@ -232,7 +231,7 @@ impl TelemetryDb {
     ) -> anyhow::Result<Vec<ToolSummary>> {
         let server = server.map(|s| s.to_string());
         let db_path = self.db_path.clone();
-        let result = tokio::task::spawn_blocking(move || -> rusqlite::Result<Vec<ToolSummary>> {
+        tokio::task::spawn_blocking(move || -> rusqlite::Result<Vec<ToolSummary>> {
             let conn = open_conn(&db_path)?;
 
             let mut sql = String::from(
@@ -259,8 +258,7 @@ impl TelemetryDb {
             sql.push_str(" GROUP BY server_name, tool_name ORDER BY server_name, tool_name");
 
             let mut stmt = conn.prepare(&sql)?;
-            let param_refs: Vec<&dyn rusqlite::ToSql> =
-                params.iter().map(|p| p.as_ref()).collect();
+            let param_refs: Vec<&dyn rusqlite::ToSql> = params.iter().map(|p| p.as_ref()).collect();
             let rows = stmt.query_map(&param_refs[..], |row| {
                 Ok(ToolSummary {
                     server_name: row.get::<_, String>(0)?,
@@ -279,15 +277,18 @@ impl TelemetryDb {
                 results.push(row?);
             }
             for summary in &mut results {
-                summary.p95_duration_ms =
-                    p95_latency_for_tool(&conn, &summary.server_name, &summary.tool_name, since_ms)?;
+                summary.p95_duration_ms = p95_latency_for_tool(
+                    &conn,
+                    &summary.server_name,
+                    &summary.tool_name,
+                    since_ms,
+                )?;
             }
             Ok(results)
         })
         .await
         .map_err(|e| anyhow::anyhow!("spawn_blocking failed: {e}"))?
-        .map_err(|e| anyhow::anyhow!(e));
-        result
+        .map_err(|e| anyhow::anyhow!(e))
     }
 
     /// Recent calls (most recent first), optionally filtered by server.
@@ -299,7 +300,7 @@ impl TelemetryDb {
     ) -> anyhow::Result<Vec<RecentCall>> {
         let server = server.map(|s| s.to_string());
         let db_path = self.db_path.clone();
-        let result = tokio::task::spawn_blocking(move || -> rusqlite::Result<Vec<RecentCall>> {
+        tokio::task::spawn_blocking(move || -> rusqlite::Result<Vec<RecentCall>> {
             let conn = open_conn(&db_path)?;
 
             let mut sql = String::from(
@@ -322,12 +323,11 @@ impl TelemetryDb {
             params.push(Box::new(limit));
 
             let mut stmt = conn.prepare(&sql)?;
-            let param_refs: Vec<&dyn rusqlite::ToSql> =
-                params.iter().map(|p| p.as_ref()).collect();
+            let param_refs: Vec<&dyn rusqlite::ToSql> = params.iter().map(|p| p.as_ref()).collect();
             let rows = stmt.query_map(&param_refs[..], |row| {
                 let started_at_ms: i64 = row.get(0)?;
-                let started_at = DateTime::from_timestamp_millis(started_at_ms)
-                    .unwrap_or_else(|| Utc::now());
+                let started_at =
+                    DateTime::from_timestamp_millis(started_at_ms).unwrap_or_else(Utc::now);
                 Ok(RecentCall {
                     started_at,
                     server_name: row.get::<_, String>(1)?,
@@ -348,14 +348,13 @@ impl TelemetryDb {
         })
         .await
         .map_err(|e| anyhow::anyhow!("spawn_blocking failed: {e}"))?
-        .map_err(|e| anyhow::anyhow!(e));
-        result
+        .map_err(|e| anyhow::anyhow!(e))
     }
 
     /// Delete records older than `older_than_ms` and VACUUM.
     pub async fn prune(&self, older_than_ms: i64) -> anyhow::Result<u64> {
         let db_path = self.db_path.clone();
-        let result = tokio::task::spawn_blocking(move || -> rusqlite::Result<u64> {
+        tokio::task::spawn_blocking(move || -> rusqlite::Result<u64> {
             let conn = open_conn(&db_path)?;
             let deleted = conn.execute(
                 "DELETE FROM rpc_calls WHERE started_at_ms < ?1",
@@ -365,17 +364,13 @@ impl TelemetryDb {
             Ok(deleted as u64)
         })
         .await
-        .map_err(|e| anyhow::anyhow!("spawn_blocking failed: {e}"))?;
-        result.map_err(|e| anyhow::anyhow!(e))
+        .map_err(|e| anyhow::anyhow!("spawn_blocking failed: {e}"))?
+        .map_err(|e| anyhow::anyhow!(e))
     }
 }
 
 /// p95 latency for a given server (approximate using sorted index).
-fn p95_latency(
-    conn: &Connection,
-    server: &str,
-    since_ms: Option<i64>,
-) -> rusqlite::Result<f64> {
+fn p95_latency(conn: &Connection, server: &str, since_ms: Option<i64>) -> rusqlite::Result<f64> {
     let mut sql = "SELECT duration_ms FROM rpc_calls WHERE server_name = ?1".to_string();
     let mut params: Vec<Box<dyn rusqlite::ToSql>> = vec![Box::new(server.to_string())];
 
@@ -387,8 +382,7 @@ fn p95_latency(
     sql.push_str(" ORDER BY duration_ms");
 
     let mut stmt = conn.prepare(&sql)?;
-    let param_refs: Vec<&dyn rusqlite::ToSql> =
-        params.iter().map(|p| p.as_ref()).collect();
+    let param_refs: Vec<&dyn rusqlite::ToSql> = params.iter().map(|p| p.as_ref()).collect();
     let rows: Vec<f64> = stmt
         .query_map(&param_refs[..], |row| row.get::<_, f64>(0))?
         .filter_map(Result::ok)
@@ -423,8 +417,7 @@ fn p95_latency_for_tool(
     sql.push_str(" ORDER BY duration_ms");
 
     let mut stmt = conn.prepare(&sql)?;
-    let param_refs: Vec<&dyn rusqlite::ToSql> =
-        params.iter().map(|p| p.as_ref()).collect();
+    let param_refs: Vec<&dyn rusqlite::ToSql> = params.iter().map(|p| p.as_ref()).collect();
     let rows: Vec<f64> = stmt
         .query_map(&param_refs[..], |row| row.get::<_, f64>(0))?
         .filter_map(Result::ok)

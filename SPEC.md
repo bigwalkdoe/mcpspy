@@ -81,8 +81,8 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 
 # Optional interface layers
-ratatui = { version = "0.29", optional = true }
-crossterm = { version = "0.28", optional = true }
+ratatui = { version = "0.30.2", optional = true }
+crossterm = { version = "0.29", optional = true }
 rmcp = { version = "3.9", features = ["server", "macros", "transport-io"], optional = true }
 
 [dev-dependencies]
