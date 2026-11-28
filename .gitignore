@@ -1,0 +1,5 @@
+/target/
+*.db
+*.db-wal
+*.db-shm
+.phase3-ledger.md

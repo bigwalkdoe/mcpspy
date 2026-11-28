@@ -1,0 +1,41 @@
+[package]
+name = "mcpspy"
+version = "0.1.0"
+edition = "2024"
+description = "Zero-config stdio MCP proxy, latency profiler, and token usage auditor in Rust"
+license = "MIT OR Apache-2.0"
+readme = "README.md"
+repository = "https://github.com/bigwalkdoe/mcpspy"
+keywords = ["mcp", "profiler", "proxy", "tokens", "cli"]
+categories = ["command-line-utilities", "development-tools"]
+
+[features]
+default = ["tui", "mcp"]
+tui = ["dep:ratatui", "dep:crossterm"]
+mcp = ["dep:rmcp"]
+
+[dependencies]
+anyhow = "1.0"
+chrono = { version = "0.4", features = ["serde"] }
+clap = { version = "4.5", features = ["derive", "env"] }
+dirs = "6.0"
+regex = "1.11"
+rusqlite = { version = "0.34", features = ["bundled"] }
+schemars = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "io-std", "io-util", "process", "sync", "time"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+
+# Optional interface layers
+ratatui = { version = "0.29", optional = true }
+crossterm = { version = "0.28", optional = true }
+rmcp = { version = "3.9", features = ["server", "macros", "transport-io"], optional = true }
+
+[dev-dependencies]
+tempfile = "3.15"
+
+[[bin]]
+name = "mcpspy"
+path = "src/main.rs"
