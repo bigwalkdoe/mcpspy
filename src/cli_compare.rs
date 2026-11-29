@@ -1,10 +1,12 @@
 //! `mcpspy compare` — quantify token and latency changes between two telemetry databases.
 
-use crate::cli_util::{format_duration_ms, format_token_count};
-use anyhow::Result;
+use crate::cli_util::{expand_tilde, format_duration_ms, format_token_count, parse_duration_ms};
+use anyhow::{Result, bail};
+use mcpspy::core::db::TelemetryDb;
 use mcpspy::core::models::ServerSummary;
 use serde::Serialize;
 use std::collections::BTreeMap;
+use std::path::Path;
 
 /// One server's baseline/optimized comparison row.
 #[derive(Debug, Clone, Serialize)]
@@ -67,7 +69,9 @@ pub fn compare_servers(baseline: &[ServerSummary], optimized: &[ServerSummary]) 
     rows.sort_by(|a, b| {
         let delta_a = a.baseline_tokens as i128 - a.optimized_tokens as i128;
         let delta_b = b.baseline_tokens as i128 - b.optimized_tokens as i128;
-        delta_b.cmp(&delta_a).then_with(|| a.server_name.cmp(&b.server_name))
+        delta_b
+            .cmp(&delta_a)
+            .then_with(|| a.server_name.cmp(&b.server_name))
     });
     rows
 }
@@ -77,8 +81,15 @@ pub fn render_table(rows: &[CompareRow]) -> String {
     let mut out = String::new();
     out.push_str(&format!(
         "{:<20} {:>9} {:>9} {:>8} {:>10} {:>10} {:>10} {:>10} {:>9}\n",
-        "SERVER", "BASE TOK", "OPT TOK", "SAVING", "BASE P50", "OPT P50", "BASE P95",
-        "OPT P95", "B/O ERR"
+        "SERVER",
+        "BASE TOK",
+        "OPT TOK",
+        "SAVING",
+        "BASE P50",
+        "OPT P50",
+        "BASE P95",
+        "OPT P95",
+        "B/O ERR"
     ));
     out.push_str(&"-".repeat(104));
     out.push('\n');
@@ -110,7 +121,43 @@ pub fn render_table(rows: &[CompareRow]) -> String {
 
 /// Render the comparison as a JSON document.
 pub fn render_json(rows: &[CompareRow]) -> Result<String> {
-    Ok(serde_json::to_string_pretty(&serde_json::json!({ "rows": rows }))?)
+    Ok(serde_json::to_string_pretty(
+        &serde_json::json!({ "rows": rows }),
+    )?)
+}
+
+/// Open two telemetry stores, compare their summaries, and print the report.
+pub fn run(
+    baseline_path: &str,
+    optimized_path: &str,
+    server: Option<&str>,
+    since: &str,
+    json: bool,
+) -> Result<()> {
+    let baseline_path = expand_tilde(baseline_path);
+    let optimized_path = expand_tilde(optimized_path);
+    for path in [&baseline_path, &optimized_path] {
+        if !Path::new(path).exists() {
+            bail!("database not found: {path}");
+        }
+    }
+
+    let baseline_db = TelemetryDb::open(Path::new(&baseline_path))?;
+    let optimized_db = TelemetryDb::open(Path::new(&optimized_path))?;
+    let since_ms = chrono::Utc::now().timestamp_millis() - parse_duration_ms(since)?;
+
+    let rt = tokio::runtime::Runtime::new()?;
+    let baseline_servers = rt.block_on(baseline_db.server_summary(server, Some(since_ms)))?;
+    let optimized_servers = rt.block_on(optimized_db.server_summary(server, Some(since_ms)))?;
+
+    let rows = compare_servers(&baseline_servers, &optimized_servers);
+    let output = if json {
+        render_json(&rows)?
+    } else {
+        render_table(&rows)
+    };
+    println!("{output}");
+    Ok(())
 }
 
 #[cfg(test)]
@@ -131,7 +178,12 @@ mod tests {
         }
     }
 
-    fn row(name: &str, baseline_tokens: i64, optimized_tokens: i64, pct: Option<f64>) -> CompareRow {
+    fn row(
+        name: &str,
+        baseline_tokens: i64,
+        optimized_tokens: i64,
+        pct: Option<f64>,
+    ) -> CompareRow {
         CompareRow {
             server_name: name.into(),
             baseline_calls: 10,
@@ -187,7 +239,10 @@ mod tests {
     #[test]
     fn compare_servers_joins_by_name_and_sorts_by_token_delta() {
         // Shared "alpha" has equal call counts but different token totals.
-        let baseline = vec![summary("alpha", 10, 400, 600), summary("beta", 5, 800, 1200)];
+        let baseline = vec![
+            summary("alpha", 10, 400, 600),
+            summary("beta", 5, 800, 1200),
+        ];
         let optimized = vec![summary("alpha", 10, 300, 450), summary("gamma", 2, 40, 60)];
 
         let rows = compare_servers(&baseline, &optimized);

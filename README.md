@@ -18,6 +18,7 @@ A zero-config, local-first **MCP Traffic Inspector, Latency Profiler & Token Aud
 - **Schema violation audit** — malformed version, invalid method/params/id, and contradictory responses are recorded to a separate table and viewable with `mcpspy tail --violations`, without ever blocking the forwarded frame.
 - **Secret redaction** — Bearer tokens, `sk-`/`ghp_`/`AKIA...` keys, generic `key=`/`password=` values, and DB connection URLs are scrubbed before previews hit disk. `--no-payloads` stores metadata only.
 - **CLI analytics** — ranked `stats` tables (plus `--json`), recent-call `tail`, and `prune`.
+- **Comparison reports** — `mcpspy compare --baseline A --optimized B` quantifies token savings and p50/p95 changes between two telemetry databases, as a table or with `--json`.
 - **Live TUI** — `mcpspy top` shows per-server token-burn bars, per-tool averages, latency percentiles, and recent calls (`q` quit, `c` clear).
 - **Self-inspecting MCP server** — `mcpspy mcp` exposes `get_mcp_stats` and `get_slow_calls` over stdio so an agent can audit its own token burn.
 - **Config auto-wrapping** — `mcpspy init <CONFIG_FILE>` rewrites existing MCP server entries to run through the proxy, keeping a `.bak` backup.
@@ -88,6 +89,9 @@ mcpspy tail -n 20 --errors-only
 # Live dashboard
 mcpspy top
 
+# Compare two recorded sessions
+mcpspy compare --baseline /tmp/raw.db --optimized /tmp/sliced.db --json
+
 # Drop records older than a week and VACUUM
 mcpspy prune --older-than 7d
 ```
@@ -111,20 +115,23 @@ A typical workflow measures how much context the agent consumes when using
 # 1. Wrap both servers so every tool call is recorded
 mcpspy init ~/.config/opencode/opencode.json   # or .mcp.json / .cursor/mcp.json
 
-# 2. Run a normal debugging session in your MCP host, then compare token burn
-mcpspy stats --since 24h
-mcpspy stats --server treecut --json
-mcpspy stats --server logcut --json
+# 2. Record each session into its own database (--db raw.db, then --db sliced.db)
+#    and run a normal debugging session in your MCP host each time.
 
-# 3. Drill into the heaviest tools
+# 3. Compare token burn between the two sessions
+mcpspy compare --baseline /tmp/raw.db --optimized /tmp/sliced.db
+mcpspy compare --baseline /tmp/raw.db --optimized /tmp/sliced.db --json
+
+# 4. Drill into the heaviest tools
+mcpspy stats --since 24h
 mcpspy tail -n 50 | grep tools/call
 ```
 
-`mcpspy stats` reports `REQ TOK` and `RESP TOK` per server and per tool, so you can compare a session with raw tool output against one using `treecut slice_symbol` / `logcut slice` to see the reduction in tokens sent to the model. `p95` and `ERR` columns highlight slow servers and failing calls that inflate context.
+`mcpspy compare` reports `BASE TOK`, `OPT TOK`, `SAVING`, p50/p95 and error counts per server, joined by server label and sorted by token delta. `mcpspy stats` reports `REQ TOK` and `RESP TOK` per server and per tool, so you can compare a session with raw tool output against one using `treecut slice_symbol` / `logcut slice` to see the reduction in tokens sent to the model. `p95` and `ERR` columns highlight slow servers and failing calls that inflate context.
 
 ## Telemetry schema
 
-The SQLite database (`~/.mcpspy/telemetry.db` by default, override with `--db`) contains one `rpc_calls` table with session/server/rpc ids, method/tool name, timestamps, duration, byte and token counts, error status, and optionally redacted request/response previews. Indexes on `(server_name, started_at_ms)` and `tool_name` keep reporting fast.
+The SQLite database (`~/.mcpspy/telemetry.db` by default, override with `--db`) contains an `rpc_calls` table with session/server/rpc ids, method/tool name, timestamps, duration, byte and token counts, error status, and optionally redacted request/response previews, plus a `schema_violations` table for malformed JSON-RPC frames. Indexes on `(server_name, started_at_ms)`, `tool_name`, and the violation server/time pair keep reporting fast.
 
 ## Safety
 
