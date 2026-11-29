@@ -1,4 +1,4 @@
-//! `mcpspy mcp` — self-inspecting MCP server (Phase 3).
+//! `mcpspy mcp` — self-inspecting MCP server.
 
 use crate::mcp;
 use anyhow::Result;

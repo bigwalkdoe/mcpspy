@@ -1,8 +1,7 @@
 //! Clap CLI router for `mcpspy`.
 //!
 //! Commands: `wrap`, `top`, `stats`, `tail`, `prune`, `init`, `mcp`.
-//! Full implementations land in Phase 3; this stub wires the structure
-//! and delegates to `mcpspy::core`.
+//! Routes to the `cli_*` modules; shared logic lives in `mcpspy::core`.
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};

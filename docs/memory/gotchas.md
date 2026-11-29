@@ -28,9 +28,9 @@ Slicing `lower[..1]` on a non-ASCII unit like `1é` panicked at a non-char bound
 
 Before `expand_tilde` was wired into `main.rs`, the default `~/.mcpspy/telemetry.db` created a literal `~` directory inside the repo. Removed; always keep tilde expansion before DB open.
 
-### [learned-pattern] Stale docs in code (scope: project)
+### [error-solution] Stale phase/version comments in docs and code (scope: project)
 
-`src/main.rs` still opens with a comment saying implementations "land in Phase 3" and `src/cli_wrap.rs` says "Phase 2"; SPEC.md §4 still lists version 0.1.0 and describes an mpsc background writer never implemented. These are harmless but misleading — trust the code and CHANGELOG over those comments.
+The initial implementation left "Phase 2/3" markers in source headers, SPEC.md §4 at 0.1.0, and SPEC §5 describing an mpsc background SQLite writer that was never built (writes are direct and synchronous). Fixed in 0.2.2: headers describe shipped behavior, SPEC version matches the crate, the proxy contract and SQL schema match `TelemetryDb::record` / `record_violation` and `schema_violations`, and the issue-template placeholder shows the current version. `.phase3-ledger.md` is intentionally a historical record — don't "fix" it.
 
 ### [error-solution] Missing `--version` flag (scope: project)
 

@@ -32,19 +32,22 @@ mcpspy/
 ├── src/
 │   ├── main.rs                  # Clap CLI router (`wrap`, `top`, `stats`, `tail`, `prune`, `mcp`, `init`)
 │   ├── lib.rs                   # Re-exports `core` for integration tests
+│   ├── cli_*.rs                 # Command implementations and pure formatters
 │   ├── core/
 │   │   ├── mod.rs               # Public API facade
-│   │   ├── models.rs            # Telemetry structs, summary reports, & JsonSchema types
-│   │   ├── db.rs                # WAL-mode SQLite schema, concurrent writer, & analytics queries
-│   │   ├── jsonrpc.rs           # Non-blocking JSON-RPC 2.0 request/response correlator (`id` matcher)
+│   │   ├── models.rs            # Telemetry structs, summary reports, & JSON-RPC schema types
+│   │   ├── db.rs                # WAL-mode SQLite schema, writes, & analytics queries
+│   │   ├── jsonrpc.rs           # JSON-RPC 2.0 correlator and schema validation
 │   │   ├── tokens.rs            # Fast token estimator (~4 chars/token + JSON overhead) & payload previewer
 │   │   ├── redactor.rs          # Secret scrubber for stored payload previews
 │   │   └── proxy.rs             # Async Tokio bidirectional child-process stdio proxy
 │   ├── tui.rs                   # Live `ratatui` + `crossterm` dashboard (`mcpspy top`)
 │   └── mcp.rs                   # `rmcp` stdio server exposing `get_mcp_stats` & `get_slow_calls`
+├── docs/                        # usage, architecture, MCP, troubleshooting, and memory guides
 └── tests/
-    ├── mock_mcp_server.rs       # Test helper binary/script speaking JSON-RPC over stdio
-    └── proxy_tests.rs           # End-to-end proxy round-trip, latency, token count, & concurrency tests
+    ├── mock_mcp_server.py       # JSON-RPC mock server speaking over stdio
+    ├── proxy_tests.rs           # End-to-end proxy round-trip, latency, token, error, & violation tests
+    └── cli_version_tests.rs     # Process-level `--version` / `-V` tests
 ```
 
 ---
@@ -54,7 +57,7 @@ mcpspy/
 ```toml
 [package]
 name = "mcpspy"
-version = "0.1.0"
+version = "0.2.2"
 edition = "2024"
 description = "Zero-config stdio MCP proxy, latency profiler, and token usage auditor in Rust"
 license = "MIT OR Apache-2.0"
@@ -94,7 +97,7 @@ tempfile = "3.15"
 ## 5. Core Capabilities & Exact Contracts
 
 ### SQLite Telemetry Schema (`src/core/db.rs`)
-Enable `PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;` on open:
+Enable `PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=5000;` on open:
 ```sql
 CREATE TABLE IF NOT EXISTS rpc_calls (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -114,23 +117,37 @@ CREATE TABLE IF NOT EXISTS rpc_calls (
     req_preview TEXT,
     resp_preview TEXT
 );
+CREATE TABLE IF NOT EXISTS schema_violations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT NOT NULL,
+    server_name TEXT NOT NULL,
+    rpc_id TEXT,
+    direction TEXT NOT NULL,
+    code TEXT NOT NULL,
+    detail TEXT NOT NULL,
+    raw_preview TEXT,
+    started_at_ms INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_violation_server_time ON schema_violations(server_name, started_at_ms DESC);
 CREATE INDEX IF NOT EXISTS idx_rpc_server_time ON rpc_calls(server_name, started_at_ms DESC);
 CREATE INDEX IF NOT EXISTS idx_rpc_tool ON rpc_calls(tool_name);
 ```
 
 ### Bidirectional Proxy & Request Correlator (`src/core/proxy.rs` & `jsonrpc.rs`)
 1. Spawn `<CMD> [ARGS...]` via `tokio::process::Command` with `Stdio::piped()` for `stdin`, `stdout`, and `stderr`.
-2. **Task 1 (`Host -> Child stdin`)**: Read lines from `mcpspy`'s `stdin`, forward each line immediately to `child.stdin`, parse JSON-RPC `id`, `method` (e.g. `tools/call`), and `params.name` (when `method == "tools/call"`), and record `(Instant::now(), req_bytes, req_tokens, preview)` in a `DashMap` / `Mutex<HashMap<String, PendingCall>>`.
-3. **Task 2 (`Child stdout -> Host`)**: Read lines from `child.stdout`, write each line immediately to `mcpspy`'s `stdout` + `flush()`, match `id` against `PendingCall`, compute `duration_ms`, check `result.isError` or JSON-RPC `error` object, scrub secrets via `redactor.rs`, and send the completed `RpcRecord` over an unbounded `mpsc` channel to a background SQLite writer task (so disk I/O never blocks JSON-RPC forwarding).
+2. **Task 1 (`Host -> Child stdin`)**: Read lines from `mcpspy`'s `stdin`, forward each line immediately to `child.stdin`, parse JSON-RPC `id`, `method` (e.g. `tools/call`), and `params.name` (when `method == "tools/call"`), and record `(Instant::now(), req_bytes, req_tokens, preview)` in an `Arc<Mutex<HashMap<String, PendingCall>>>` **before** forwarding so fast responses cannot race the insert.
+3. **Task 2 (`Child stdout -> Host`)**: Read lines from `child.stdout`, write each line immediately to `mcpspy`'s `stdout` + `flush()`, match `id` against `PendingCall`, compute `duration_ms`, check `result.isError` or JSON-RPC `error` object, scrub secrets via `redactor.rs`, and record the completed `RpcRecord` directly with `TelemetryDb::record` (and violations with `TelemetryDb::record_violation`). Each write opens a short-lived connection; WAL mode plus `busy_timeout(5000)` let concurrent wrapped servers log without `SQLITE_BUSY`.
 4. **Task 3 (`Child stderr -> Host stderr`)**: Forward `child.stderr` directly to `mcpspy`'s `stderr` transparently.
 
 ### CLI Commands (`src/main.rs`)
+* `mcpspy [--db <PATH>] --version` / `-V` — Print the crate version.
 * `mcpspy wrap [--name <SERVER>] [--db <PATH>] [--no-payloads] -- <CMD> [ARGS...]` — Transparent `stdio` proxy.
-* `mcpspy stats [--server <NAME>] [--since 24h] [--json]` — Prints ranked summary table of total calls, total input/output tokens, avg/p95 latency, and error count per server and per tool.
+* `mcpspy stats [--server <NAME>] [--since 24h] [--json]` — Prints ranked summary table of total calls, total input/output tokens, avg/p50/p95 latency, and error count per server and per tool; `--json` emits the same data as JSON.
 * `mcpspy top [--db <PATH>]` — Live auto-refreshing `ratatui` dashboard showing active MCP servers, per-tool token burn bars, latency percentiles, and recent calls (press `q` to quit, `c` to clear view).
-* `mcpspy tail [-n 20] [--server <NAME>] [--errors-only]` — Streams recent recorded MCP tool calls with token counts and latency.
-* `mcpspy prune --older-than 7d` — Deletes old telemetry records and runs `VACUUM`.
+* `mcpspy tail [-n 20] [--server <NAME>] [--errors-only] [--violations]` — Streams recent recorded MCP tool calls with token counts and latency, or recorded schema violations with `--violations`.
+* `mcpspy prune --older-than 7d` — Deletes old telemetry records and schema violations, then runs `VACUUM`.
 * `mcpspy init <CONFIG_FILE>` — Automatically wraps existing MCP server commands in `opencode.json`, `.mcp.json`, or `.cursor/mcp.json` with `mcpspy wrap --name <key> -- ...` (creating a `.bak` backup first).
+* `mcpspy mcp [--db <PATH>]` — Self-inspecting `rmcp` stdio server exposing `get_mcp_stats` and `get_slow_calls`.
 
 ---
 

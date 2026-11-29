@@ -1,4 +1,4 @@
-//! `mcpspy wrap` — transparent stdio proxy (Phase 2).
+//! `mcpspy wrap` — transparent stdio proxy.
 
 use anyhow::Result;
 use std::path::Path;

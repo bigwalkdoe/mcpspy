@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-11-29
+
+### Changed
+
+- Aligned `SPEC.md` and source-file comments with the shipped implementation: crate version, file layout, direct SQLite write model, `schema_violations` table, and the full CLI command list.
+- Updated the bug-report template's version placeholder to the current release.
+
 ## [0.2.1] - 2026-11-29
 
 ### Added

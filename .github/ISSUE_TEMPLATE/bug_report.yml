@@ -11,7 +11,7 @@ body:
     attributes:
       label: mcpspy version
       description: Output of `mcpspy --version`, or the crates.io version you installed.
-      placeholder: mcpspy 0.1.0
+      placeholder: mcpspy 0.2.2
     validations:
       required: true
   - type: dropdown

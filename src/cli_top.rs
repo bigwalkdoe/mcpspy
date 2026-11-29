@@ -1,4 +1,4 @@
-//! `mcpspy top` — ratatui live dashboard (Phase 3).
+//! `mcpspy top` — ratatui live dashboard.
 
 use crate::tui;
 use anyhow::Result;

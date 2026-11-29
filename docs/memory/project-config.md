@@ -2,7 +2,7 @@
 
 ### [project-config] Stack and release identity (scope: project)
 
-Rust 2024 edition, single binary `mcpspy`, published on crates.io at **0.2.1** (`MIT OR Apache-2.0`). Core deps: `tokio` (io/util/process/sync/time/macros/rt-multi-thread), `rusqlite` bundled, `clap` derive, `serde`/`serde_json`, `chrono`, `regex`, `anyhow`, `tracing-subscriber`, `dirs`, `schemars`. Optional interface deps: `ratatui` 0.30.2 + `crossterm` 0.29 (`tui`), `rmcp` 3.9 (`mcp`, resolves to 3.12.x). Repo: `bigwalkdoe/mcpspy`; MCP Registry name `io.github.bigwalkdoe/mcpspy`.
+Rust 2024 edition, single binary `mcpspy`, published on crates.io at **0.2.2** (`MIT OR Apache-2.0`). Core deps: `tokio` (io/util/process/sync/time/macros/rt-multi-thread), `rusqlite` bundled, `clap` derive, `serde`/`serde_json`, `chrono`, `regex`, `anyhow`, `tracing-subscriber`, `dirs`, `schemars`. Optional interface deps: `ratatui` 0.30.2 + `crossterm` 0.29 (`tui`), `rmcp` 3.9 (`mcp`, resolves to 3.12.x). Repo: `bigwalkdoe/mcpspy`; MCP Registry name `io.github.bigwalkdoe/mcpspy`.
 
 ### [project-config] Verification commands (scope: project)
 

@@ -2,7 +2,7 @@
 //!
 //! Matches outbound requests (by `id`) with inbound responses so the
 //! proxy can compute `duration_ms`, detect errors, and attribute
-//! `tool_name` to each completed call. Phase 2 implementation.
+//! `tool_name` to each completed call.
 
 use crate::models::PendingCall;
 use std::collections::HashMap;

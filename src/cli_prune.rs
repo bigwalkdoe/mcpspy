@@ -1,4 +1,4 @@
-//! `mcpspy prune` — delete old telemetry and VACUUM (Phase 3).
+//! `mcpspy prune` — delete old telemetry and VACUUM.
 
 use crate::cli_util::parse_duration_ms;
 use anyhow::Result;

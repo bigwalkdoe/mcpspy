@@ -1,4 +1,4 @@
-//! `mcpspy init` — auto-wrap existing MCP config (Phase 3).
+//! `mcpspy init` — auto-wrap existing MCP config.
 
 use anyhow::{Context, Result, bail};
 use serde_json::Value;

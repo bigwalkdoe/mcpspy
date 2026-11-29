@@ -1,4 +1,4 @@
-//! `mcpspy tail` — stream recent calls (Phase 3).
+//! `mcpspy tail` — stream recent calls.
 
 use crate::cli_util::format_duration_ms;
 use anyhow::Result;

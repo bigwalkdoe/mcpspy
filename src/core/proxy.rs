@@ -1,7 +1,7 @@
 /// Async bidirectional stdio proxy for MCP child processes.
 /// Spawns `<CMD> [ARGS...]` with piped stdio and forwards frames
 /// between the host and child without altering protocol behavior.
-/// Phase 2 implementation. Records telemetry via the provided `TelemetryDb`.
+/// Records telemetry via the provided `TelemetryDb`.
 use crate::models::{RpcRecord, SchemaViolation};
 use crate::redactor::Redactor;
 use anyhow::{Context, Result};

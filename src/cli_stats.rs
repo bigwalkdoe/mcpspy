@@ -1,4 +1,4 @@
-//! `mcpspy stats` — CLI summary tables (Phase 3).
+//! `mcpspy stats` — CLI summary tables.
 
 use crate::cli_util::{format_duration_ms, format_token_count, parse_duration_ms};
 use anyhow::Result;

@@ -10,7 +10,7 @@
 
 ### [architecture] SQLite schema and write model (scope: project)
 
-`rpc_calls` holds calls; `schema_violations` holds violations with direction/code/detail/redacted preview. WAL + `synchronous=NORMAL` + `busy_timeout=5000`. **Writes are synchronous** (`TelemetryDb::record` / `record_violation` open a connection per call), not the background mpsc channel described in SPEC.md §5 — that text is aspirational. Async methods only cover queries (`spawn_blocking`). `server_summary`/`tool_summary` compute avg, p50, p95 and error counts; `prune` deletes from both tables then VACUUMs.
+`rpc_calls` holds calls; `schema_violations` holds violations with direction/code/detail/redacted preview. WAL + `synchronous=NORMAL` + `busy_timeout=5000`. **Writes are synchronous** (`TelemetryDb::record` / `record_violation` open a connection per call), directly from the proxy task; WAL plus the busy timeout allow concurrent wrapped servers. Async methods only cover queries (`spawn_blocking`). SPEC.md §5 now describes this write model. `server_summary`/`tool_summary` compute avg, p50, p95 and error counts; `prune` deletes from both tables then VACUUMs.
 
 ### [learned-pattern] Pure formatter pattern for CLI modules (scope: project)
 
