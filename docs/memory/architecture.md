@@ -12,6 +12,10 @@
 
 `rpc_calls` holds calls; `schema_violations` holds violations with direction/code/detail/redacted preview. WAL + `synchronous=NORMAL` + `busy_timeout=5000`. **Writes are synchronous** (`TelemetryDb::record` / `record_violation` open a connection per call), directly from the proxy task; WAL plus the busy timeout allow concurrent wrapped servers. Async methods only cover queries (`spawn_blocking`). SPEC.md §5 now describes this write model. `server_summary`/`tool_summary` compute avg, p50, p95 and error counts; `prune` deletes from both tables then VACUUMs.
 
+### [learned-pattern] Compare command stays binary-only (scope: project)
+
+`src/cli_compare.rs` holds pure `token_saving_pct` / `compare_servers` / renderers plus a thin `run`; it joins two `TelemetryDb::server_summary` results by server name, bases savings on total (req + resp) tokens, reports `n/a` for zero baselines, and keeps servers present in only one database. `tests/compare_tests.rs` seeds two temp DBs and spawns the binary with `--json`. No `src/core/` changes were needed.
+
 ### [learned-pattern] Pure formatter pattern for CLI modules (scope: project)
 
 Each `cli_*.rs` exposes pure functions (`render_table`, `render_json`, `render_violations`, `cutoff_ms`, `wrap_servers`) with inline `#[cfg(test)]` tests, plus a thin synchronous `run` that opens the DB/Tokio runtime. Test the formatter, not I/O. This keeps new CLI features testable without spawning a binary.

@@ -6,7 +6,7 @@ Rust 2024 edition, single binary `mcpspy`, published on crates.io at **0.2.2** (
 
 ### [project-config] Verification commands (scope: project)
 
-Run before proposing a change: `cargo fmt --all -- --check`, `cargo clippy --all-targets --all-features -- -D warnings`, `cargo test --locked` (61 tests: 28 lib + 26 bin + 7 integration, including 2 CLI version-flag tests), `cargo check --locked --no-default-features`, `cargo check --locked --no-default-features --features mcp`, `cargo publish --dry-run`. CI runs all of these on Linux/macOS, compile-checks Windows (integration tests need `python3`), and builds release artifacts on `v*` tags.
+Run before proposing a change: `cargo fmt --all -- --check`, `cargo clippy --all-targets --all-features -- -D warnings`, `cargo test --locked` (69 tests: 28 lib + 32 bin, including 6 compare tests, + 9 integration: 5 proxy, 2 version, 2 compare), `cargo check --locked --no-default-features`, `cargo check --locked --no-default-features --features mcp`, `cargo publish --dry-run`. CI runs all of these on Linux/macOS, compile-checks Windows (integration tests need `python3`), and builds release artifacts on `v*` tags.
 
 ### [project-config] Default database path and tilde expansion (scope: project)
 

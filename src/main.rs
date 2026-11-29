@@ -6,6 +6,7 @@
 use anyhow::Result;
 use clap::{Parser, Subcommand};
 
+mod cli_compare;
 mod cli_init;
 mod cli_mcp;
 mod cli_prune;
@@ -48,6 +49,19 @@ enum Commands {
     },
     /// Print ranked summary tables of calls, tokens, latency, errors.
     Stats {
+        #[arg(long = "server")]
+        server: Option<String>,
+        #[arg(long = "since", default_value = "24h")]
+        since: String,
+        #[arg(long = "json")]
+        json: bool,
+    },
+    /// Compare token and latency telemetry between two databases.
+    Compare {
+        #[arg(long)]
+        baseline: String,
+        #[arg(long)]
+        optimized: String,
         #[arg(long = "server")]
         server: Option<String>,
         #[arg(long = "since", default_value = "24h")]
@@ -100,6 +114,13 @@ fn main() -> Result<()> {
             since,
             json,
         } => cli_stats::run(&db_path, server.as_deref(), &since, json),
+        Commands::Compare {
+            baseline,
+            optimized,
+            server,
+            since,
+            json,
+        } => cli_compare::run(&baseline, &optimized, server.as_deref(), &since, json),
         Commands::Top {} => cli_top::run(&db_path),
         Commands::Tail {
             n,

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `mcpspy compare --baseline <PATH> --optimized <PATH> [--server NAME] [--since DURATION] [--json]` — joins two telemetry databases by server name and reports token savings, p50/p95 latency, and error deltas. Missing paths fail explicitly; zero baselines report `n/a` instead of a fabricated percentage.
+
 ## [0.2.2] - 2026-11-29
 
 ### Changed
