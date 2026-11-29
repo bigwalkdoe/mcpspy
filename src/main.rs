@@ -6,6 +6,7 @@
 use anyhow::Result;
 use clap::{Parser, Subcommand};
 
+mod cli_compare;
 mod cli_init;
 mod cli_mcp;
 mod cli_prune;
