@@ -32,6 +32,6 @@ Before `expand_tilde` was wired into `main.rs`, the default `~/.mcpspy/telemetry
 
 `src/main.rs` still opens with a comment saying implementations "land in Phase 3" and `src/cli_wrap.rs` says "Phase 2"; SPEC.md §4 still lists version 0.1.0 and describes an mpsc background writer never implemented. These are harmless but misleading — trust the code and CHANGELOG over those comments.
 
-### [learned-pattern] Known gap: no `--version` flag (scope: project)
+### [error-solution] Missing `--version` flag (scope: project)
 
-The Clap `Cli` struct lacks `#[command(version)]`, so the installed binary rejects `--version`. Noted after the crates.io 0.2.0 release; fixing it requires a patch release (0.2.1) with tag, GitHub release, and publish.
+The Clap `Cli` struct lacked `#[command(version)]`, so the installed 0.2.0 binary rejected `--version` and `-V` as unexpected arguments. Fixed in 0.2.1 by adding `version` to the `#[command(...)]` attribute in `src/main.rs`. Guard: `tests/cli_version_tests.rs` spawns the compiled binary and asserts both flags print `mcpspy <CARGO_PKG_VERSION>`.

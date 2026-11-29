@@ -2,11 +2,11 @@
 
 ### [project-config] Stack and release identity (scope: project)
 
-Rust 2024 edition, single binary `mcpspy`, published on crates.io at **0.2.0** (`MIT OR Apache-2.0`). Core deps: `tokio` (io/util/process/sync/time/macros/rt-multi-thread), `rusqlite` bundled, `clap` derive, `serde`/`serde_json`, `chrono`, `regex`, `anyhow`, `tracing-subscriber`, `dirs`, `schemars`. Optional interface deps: `ratatui` 0.30.2 + `crossterm` 0.29 (`tui`), `rmcp` 3.9 (`mcp`, resolves to 3.12.x). Repo: `bigwalkdoe/mcpspy`; MCP Registry name `io.github.bigwalkdoe/mcpspy`.
+Rust 2024 edition, single binary `mcpspy`, published on crates.io at **0.2.1** (`MIT OR Apache-2.0`). Core deps: `tokio` (io/util/process/sync/time/macros/rt-multi-thread), `rusqlite` bundled, `clap` derive, `serde`/`serde_json`, `chrono`, `regex`, `anyhow`, `tracing-subscriber`, `dirs`, `schemars`. Optional interface deps: `ratatui` 0.30.2 + `crossterm` 0.29 (`tui`), `rmcp` 3.9 (`mcp`, resolves to 3.12.x). Repo: `bigwalkdoe/mcpspy`; MCP Registry name `io.github.bigwalkdoe/mcpspy`.
 
 ### [project-config] Verification commands (scope: project)
 
-Run before proposing a change: `cargo fmt --all -- --check`, `cargo clippy --all-targets --all-features -- -D warnings`, `cargo test --locked` (59 tests: 28 lib + 26 bin + 5 integration), `cargo check --locked --no-default-features`, `cargo check --locked --no-default-features --features mcp`, `cargo publish --dry-run`. CI runs all of these on Linux/macOS, compile-checks Windows (integration tests need `python3`), and builds release artifacts on `v*` tags.
+Run before proposing a change: `cargo fmt --all -- --check`, `cargo clippy --all-targets --all-features -- -D warnings`, `cargo test --locked` (61 tests: 28 lib + 26 bin + 7 integration, including 2 CLI version-flag tests), `cargo check --locked --no-default-features`, `cargo check --locked --no-default-features --features mcp`, `cargo publish --dry-run`. CI runs all of these on Linux/macOS, compile-checks Windows (integration tests need `python3`), and builds release artifacts on `v*` tags.
 
 ### [project-config] Default database path and tilde expansion (scope: project)
 

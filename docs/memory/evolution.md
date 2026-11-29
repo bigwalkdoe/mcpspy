@@ -6,7 +6,7 @@ Five commits on 2026-11-28/29 built the whole project: `dd3066b` initial, `56788
 
 ### [project-config] Release state (scope: project)
 
-`v0.2.0` tag points at `9321f7d`. GitHub release published with four target artifacts (Linux x86_64, macOS x86_64 + aarch64, Windows x86_64) plus `.sha256` files. crates.io has mcpspy 0.2.0; verified by `cargo install mcpspy --version 0.2.0 --locked`. MCP Registry metadata lives in `server.json`.
+`v0.2.0` tag points at `9321f7d`, published on GitHub with four target artifacts (Linux x86_64, macOS x86_64 + aarch64, Windows x86_64) plus `.sha256` files. `v0.2.1` is the patch release adding `--version`/`-V` (TDD test in `tests/cli_version_tests.rs`), with the same four artifacts. crates.io has mcpspy 0.2.1; verify with `cargo install mcpspy --version 0.2.1 --locked`. MCP Registry metadata lives in `server.json`.
 
 ### [architecture] Sibling `*cut` ecosystem (scope: project)
 

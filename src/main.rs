@@ -21,7 +21,8 @@ mod tui;
 #[derive(Parser, Debug)]
 #[command(
     name = "mcpspy",
-    about = "MCP traffic inspector, latency profiler & token auditor"
+    about = "MCP traffic inspector, latency profiler & token auditor",
+    version
 )]
 struct Cli {
     #[command(subcommand)]
