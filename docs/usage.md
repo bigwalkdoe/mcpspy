@@ -74,6 +74,31 @@ mcpspy stats --server treecut --since '1w 2d'
 
 Malformed values and overflow are rejected with a clear error.
 
+## `compare` — token savings between two databases
+
+```bash
+mcpspy compare --baseline <PATH> --optimized <PATH> [--server NAME] [--since DURATION] [--json]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `--baseline <PATH>` | required | Telemetry database for the original session. |
+| `--optimized <PATH>` | required | Telemetry database for the optimized session. |
+| `--server NAME` | all | Filter both databases to one server label. |
+| `--since DURATION` | `24h` | Time window ending now, applied to both databases. |
+| `--json` | off | Emit `{ "rows": [...] }` instead of a table. |
+
+Rows are joined by server label and sorted by token delta. A server present in only one database is still shown, with zeros on the missing side. Savings are `(baseline_tokens - optimized_tokens) / baseline_tokens`; a zero baseline is reported as `n/a` / `null` rather than a fabricated percentage.
+
+```bash
+mcpspy --db /tmp/raw.db wrap --name treecut -- treecut mcp
+# ... later, in a separate session with sliced tool output ...
+mcpspy --db /tmp/sliced.db wrap --name treecut -- treecut mcp
+
+mcpspy compare --baseline /tmp/raw.db --optimized /tmp/sliced.db
+mcpspy compare --baseline /tmp/raw.db --optimized /tmp/sliced.db --json
+```
+
 ## `tail` — recent calls
 
 ```bash

@@ -143,6 +143,7 @@ CREATE INDEX IF NOT EXISTS idx_rpc_tool ON rpc_calls(tool_name);
 * `mcpspy [--db <PATH>] --version` / `-V` — Print the crate version.
 * `mcpspy wrap [--name <SERVER>] [--db <PATH>] [--no-payloads] -- <CMD> [ARGS...]` — Transparent `stdio` proxy.
 * `mcpspy stats [--server <NAME>] [--since 24h] [--json]` — Prints ranked summary table of total calls, total input/output tokens, avg/p50/p95 latency, and error count per server and per tool; `--json` emits the same data as JSON.
+* `mcpspy compare --baseline <PATH> --optimized <PATH> [--server <NAME>] [--since 24h] [--json]` — Joins two telemetry databases by server name and reports token savings plus p50/p95 and error deltas; a zero baseline reports `n/a`, and servers present in only one database are kept.
 * `mcpspy top [--db <PATH>]` — Live auto-refreshing `ratatui` dashboard showing active MCP servers, per-tool token burn bars, latency percentiles, and recent calls (press `q` to quit, `c` to clear view).
 * `mcpspy tail [-n 20] [--server <NAME>] [--errors-only] [--violations]` — Streams recent recorded MCP tool calls with token counts and latency, or recorded schema violations with `--violations`.
 * `mcpspy prune --older-than 7d` — Deletes old telemetry records and schema violations, then runs `VACUUM`.
