@@ -1,5 +1,7 @@
 //! `mcpspy compare` — quantify token and latency changes between two telemetry databases.
 
+use crate::cli_util::{format_duration_ms, format_token_count};
+use anyhow::Result;
 use mcpspy::core::models::ServerSummary;
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -70,6 +72,47 @@ pub fn compare_servers(baseline: &[ServerSummary], optimized: &[ServerSummary]) 
     rows
 }
 
+/// Render the comparison as a plain-text table.
+pub fn render_table(rows: &[CompareRow]) -> String {
+    let mut out = String::new();
+    out.push_str(&format!(
+        "{:<20} {:>9} {:>9} {:>8} {:>10} {:>10} {:>10} {:>10} {:>9}\n",
+        "SERVER", "BASE TOK", "OPT TOK", "SAVING", "BASE P50", "OPT P50", "BASE P95",
+        "OPT P95", "B/O ERR"
+    ));
+    out.push_str(&"-".repeat(104));
+    out.push('\n');
+
+    if rows.is_empty() {
+        out.push_str("no data\n");
+        return out;
+    }
+
+    for row in rows {
+        let saving = row
+            .token_saving_pct
+            .map_or_else(|| "n/a".to_string(), |pct| format!("{pct:.1}%"));
+        out.push_str(&format!(
+            "{:<20} {:>9} {:>9} {:>8} {:>10} {:>10} {:>10} {:>10} {:>9}\n",
+            row.server_name,
+            format_token_count(row.baseline_tokens),
+            format_token_count(row.optimized_tokens),
+            saving,
+            format_duration_ms(row.baseline_p50_ms),
+            format_duration_ms(row.optimized_p50_ms),
+            format_duration_ms(row.baseline_p95_ms),
+            format_duration_ms(row.optimized_p95_ms),
+            format!("{}/{}", row.baseline_errors, row.optimized_errors),
+        ));
+    }
+    out
+}
+
+/// Render the comparison as a JSON document.
+pub fn render_json(rows: &[CompareRow]) -> Result<String> {
+    Ok(serde_json::to_string_pretty(&serde_json::json!({ "rows": rows }))?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -86,6 +129,48 @@ mod tests {
             p95_duration_ms: 20.0,
             error_count: 0,
         }
+    }
+
+    fn row(name: &str, baseline_tokens: i64, optimized_tokens: i64, pct: Option<f64>) -> CompareRow {
+        CompareRow {
+            server_name: name.into(),
+            baseline_calls: 10,
+            optimized_calls: 10,
+            baseline_tokens,
+            optimized_tokens,
+            token_saving_pct: pct,
+            baseline_p50_ms: 12.5,
+            optimized_p50_ms: 9.0,
+            baseline_p95_ms: 40.0,
+            optimized_p95_ms: 30.0,
+            baseline_errors: 1,
+            optimized_errors: 0,
+        }
+    }
+
+    #[test]
+    fn render_table_has_headers_and_savings() {
+        let out = render_table(&[row("alpha", 1000, 750, Some(25.0))]);
+        for header in ["SERVER", "BASE TOK", "OPT TOK", "SAVING", "P50", "P95"] {
+            assert!(out.contains(header), "missing {header} in: {out}");
+        }
+        assert!(out.contains("alpha"), "output: {out}");
+        assert!(out.contains("25.0%"), "output: {out}");
+    }
+
+    #[test]
+    fn render_table_handles_empty_rows() {
+        assert!(render_table(&[]).contains("no data"));
+    }
+
+    #[test]
+    fn render_json_contains_both_sides_and_savings() {
+        let out = render_json(&[row("alpha", 1000, 750, Some(25.0))]).unwrap();
+        let value: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(value["rows"][0]["server_name"], "alpha");
+        assert_eq!(value["rows"][0]["baseline_tokens"], 1000);
+        assert_eq!(value["rows"][0]["optimized_tokens"], 750);
+        assert_eq!(value["rows"][0]["token_saving_pct"], 25.0);
     }
 
     #[test]
