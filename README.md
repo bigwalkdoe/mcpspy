@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="LICENSE-MIT"><img alt="License" src="https://img.shields.io/badge/License-MIT%20OR%20Apache--2.0-22c55e?style=for-the-badge"></a>
-  <a href="Cargo.toml"><img alt="Version" src="https://img.shields.io/badge/Version-0.2.2-0ea5e9?style=for-the-badge"></a>
+  <a href="Cargo.toml"><img alt="Version" src="https://img.shields.io/badge/Version-0.2.3-0ea5e9?style=for-the-badge"></a>
 </p>
 
 <p align="center">
