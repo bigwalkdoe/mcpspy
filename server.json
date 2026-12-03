@@ -7,12 +7,12 @@
     "url": "https://github.com/bigwalkdoe/mcpspy",
     "source": "github"
   },
-  "version": "0.2.0",
+  "version": "0.2.4",
   "packages": [
     {
       "registryType": "cargo",
       "identifier": "mcpspy",
-      "version": "0.2.0",
+      "version": "0.2.4",
       "transport": {
         "type": "stdio"
       }
