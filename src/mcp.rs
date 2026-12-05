@@ -57,7 +57,8 @@ mod server {
     #[tool_router]
     impl TelemetryServer {
         #[tool(
-            description = "Get aggregated MCP telemetry: calls, tokens, latency and errors per server and tool"
+            description = "Get aggregated MCP telemetry: calls, tokens, latency and errors per server and tool. Use to spot noisy or failing servers; optional since_hours and server filter. Boundary: reads the local telemetry database only.",
+            annotations(read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
         )]
         async fn get_mcp_stats(&self, Parameters(params): Parameters<StatsParams>) -> Json<Value> {
             let hours = params.since_hours.unwrap_or(24).max(0);
@@ -80,7 +81,7 @@ mod server {
             Json(stats_payload(&servers, &tools, violations))
         }
 
-        #[tool(description = "Get the slowest recorded MCP calls with token counts")]
+        #[tool(description = "Get the slowest recorded MCP calls with token counts. Use to find latency outliers; optional limit (1-100) and server filter. Boundary: reads the local telemetry database only.", annotations(read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false))]
         async fn get_slow_calls(&self, Parameters(params): Parameters<SlowParams>) -> Json<Value> {
             let limit = params.limit.unwrap_or(10).clamp(1, 100);
             let mut calls = self
