@@ -13,6 +13,12 @@
       "registryType": "cargo",
       "identifier": "mcpspy",
       "version": "0.2.5",
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ],
       "transport": {
         "type": "stdio"
       }
