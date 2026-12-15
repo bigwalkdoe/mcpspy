@@ -104,3 +104,7 @@ See `docs/architecture.md` for modules, data flow, invariants, and schema. Usage
 ## License
 
 MIT OR Apache-2.0. See `LICENSE-MIT` and `LICENSE-APACHE`.
+
+## License
+
+Free to use locally. For supported/licensed use, get a license at [Arcvanti Devtools](https://devtools-licensing.fly.dev/catalog/) — or get the [Bundle](https://devtools-licensing.fly.dev/catalog/) for all tools.
