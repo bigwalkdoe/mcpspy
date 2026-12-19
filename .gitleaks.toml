@@ -1,0 +1,15 @@
+# mcpspy gitleaks config.
+title = "mcpspy gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Vendored third-party code and lockfiles"
+paths = [
+  '''vendor/''',
+  '''Cargo.lock''',
+  '''package-lock.json''',
+  '''pnpm-lock.yaml''',
+  '''yarn.lock''',
+]

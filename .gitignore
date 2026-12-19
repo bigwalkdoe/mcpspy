@@ -7,3 +7,11 @@
 .secrets.baseline
 docs/codebase-notes.md
 docs/superpowers/
+
+# Secrets/keys
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+credentials*
