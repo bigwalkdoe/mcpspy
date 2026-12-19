@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE-MIT"><img alt="License" src="https://img.shields.io/badge/License-MIT%20OR%20Apache--2.0-22c55e?style=for-the-badge"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/License-Proprietary-22c55e?style=for-the-badge"></a>
   <a href="Cargo.toml"><img alt="Version" src="https://img.shields.io/badge/Version-0.2.5-0ea5e9?style=for-the-badge"></a>
 </p>
 
@@ -103,8 +103,12 @@ See `docs/architecture.md` for modules, data flow, invariants, and schema. Usage
 
 ## License
 
-MIT OR Apache-2.0. See `LICENSE-MIT` and `LICENSE-APACHE`.
+Proprietary. Copyright (c) 2026 mcpspy contributors. All rights reserved.
+No use, copy, modify, distribute, or sublicense rights are granted except
+under a commercial license agreement. Commercial licenses:
+https://arcvanti-devtools.fly.dev/catalog/
 
-## License
+## Commercial License
 
-Free to use locally. For supported/licensed use, get a license at [Arcvanti Devtools](https://arcvanti-devtools.fly.dev/catalog/) — or get the [Bundle](https://arcvanti-devtools.fly.dev/catalog/) for all tools.
+Evaluate locally. For supported/production use, get a commercial license at [Arcvanti Devtools](https://arcvanti-devtools.fly.dev/catalog/) — or get the [Bundle](https://arcvanti-devtools.fly.dev/catalog/) for all tools.
+

@@ -17,8 +17,7 @@ Top-level layout:
 - `Cargo.lock`
 - `Cargo.toml`
 - `Dockerfile`
-- `LICENSE-APACHE`
-- `LICENSE-MIT`
+- `LICENSE`
 - `README.md`
 - `SPEC.md`
 - `docs/`

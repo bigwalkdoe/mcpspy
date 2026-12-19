@@ -26,8 +26,7 @@ It compiles into a single unified Rust binary supporting three workflows:
 mcpspy/
 ├── Cargo.toml
 ├── README.md
-├── LICENSE-MIT
-├── LICENSE-APACHE
+├── LICENSE
 ├── SPEC.md
 ├── src/
 │   ├── main.rs                  # Clap CLI router (`wrap`, `top`, `stats`, `tail`, `prune`, `mcp`, `init`)
@@ -60,7 +59,7 @@ name = "mcpspy"
 version = "0.2.2"
 edition = "2024"
 description = "Zero-config stdio MCP proxy, latency profiler, and token usage auditor in Rust"
-license = "MIT OR Apache-2.0"
+license = "Proprietary"
 keywords = ["mcp", "profiler", "proxy", "tokens", "cli"]
 categories = ["command-line-utilities", "development-tools"]
 
@@ -163,4 +162,4 @@ CREATE INDEX IF NOT EXISTS idx_rpc_tool ON rpc_calls(tool_name);
    * Implement `stats`, `tail`, `prune`, and `init` (auto-wrapping existing `opencode.json` / `.mcp.json` entries).
    * Implement `src/tui.rs` (`mcpspy top`) and `src/mcp.rs` (`get_mcp_stats`, `get_slow_calls`).
 4. **Phase 4 — Docs, Licenses & Release Prep**:
-   * Write `README.md` showing how `mcpspy` benchmarks `treecut` and `logcut` token savings, add `LICENSE-MIT` + `LICENSE-APACHE`, and verify `cargo publish --dry-run`.
+   * Write `README.md` showing how `mcpspy` benchmarks `treecut` and `logcut` token savings, add the proprietary `LICENSE`, and verify `cargo publish --dry-run`.
