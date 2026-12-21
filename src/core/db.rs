@@ -7,6 +7,9 @@
 use crate::models::{RecentCall, RpcRecord, SchemaViolation, ServerSummary, ToolSummary};
 use chrono::{DateTime, Utc};
 use rusqlite::{Connection, OpenFlags};
+use std::fs::{self, Permissions};
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 /// Default path for the telemetry database.
@@ -15,6 +18,31 @@ pub fn default_db_path() -> std::path::PathBuf {
         .unwrap_or_else(std::env::temp_dir)
         .join("mcpspy")
         .join("telemetry.db")
+}
+
+/// Restrict the database directory and file to owner-only access so
+/// telemetry (which may contain redacted payload previews and metadata) is
+/// not readable by other users on a shared system.
+fn restrict_permissions(path: &Path) -> anyhow::Result<()> {
+    // Only tighten the parent directory when we create it; never modify an
+    // existing directory's permissions (which may be shared, e.g. /tmp).
+    if let Some(parent) = path.parent()
+        && !parent.as_os_str().is_empty()
+        && !parent.exists()
+    {
+        fs::create_dir_all(parent)?;
+        #[cfg(unix)]
+        fs::set_permissions(parent, Permissions::from_mode(0o700))?;
+    }
+
+    // Create/touch the file before rusqlite opens it so it exists with
+    // owner-only permissions (rusqlite does not set the file mode itself).
+    if !path.exists() {
+        std::fs::File::create(path)?;
+    }
+    #[cfg(unix)]
+    fs::set_permissions(path, Permissions::from_mode(0o600))?;
+    Ok(())
 }
 
 /// Open (or create) a WAL-mode SQLite connection with sane pragmas.
@@ -75,12 +103,9 @@ pub struct TelemetryDb {
 impl TelemetryDb {
     /// Open the database at `path` and init the schema.
     pub fn open(path: &Path) -> anyhow::Result<Self> {
-        // Ensure parent directory exists
-        if let Some(parent) = path.parent()
-            && !parent.as_os_str().is_empty()
-        {
-            std::fs::create_dir_all(parent)?;
-        }
+        // Restrict directory and file to owner-only access before creating
+        // or opening the database.
+        restrict_permissions(path)?;
 
         let db_path = path.to_path_buf();
 
@@ -866,5 +891,51 @@ mod tests {
         );
         let remaining = db.recent_violations(10, None).await.unwrap();
         assert_eq!(remaining.len(), 1);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn test_open_restricts_db_permissions() {
+        let dir = tempfile::tempdir().unwrap();
+        let db_path = dir.path().join("nested").join("telemetry.db");
+
+        let db = TelemetryDb::open(&db_path).unwrap();
+        db.record(RpcRecord {
+            session_id: "s".into(),
+            server_name: "srv".into(),
+            rpc_id: None,
+            method: "initialize".into(),
+            tool_name: None,
+            started_at_ms: chrono::Utc::now().timestamp_millis(),
+            duration_ms: 1.0,
+            req_bytes: 10,
+            resp_bytes: 10,
+            req_tokens: 1,
+            resp_tokens: 1,
+            is_error: false,
+            error_message: None,
+            req_preview: None,
+            resp_preview: None,
+        })
+        .unwrap();
+
+        // Parent directory must be owner-only (0o700).
+        let parent_mode = fs::metadata(dir.path().join("nested"))
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(
+            parent_mode & 0o777,
+            0o700,
+            "parent dir mode: {:o}",
+            parent_mode
+        );
+
+        // Database file must be owner-only (0o600).
+        let file_mode = fs::metadata(&db_path).unwrap().permissions().mode();
+        assert_eq!(file_mode & 0o777, 0o600, "db file mode: {:o}", file_mode);
+
+        // Sanity: the record is still readable through the API.
+        assert_eq!(db.recent_calls(10, None, false).await.unwrap().len(), 1);
     }
 }
