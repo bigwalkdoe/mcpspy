@@ -7,13 +7,44 @@ use crate::redactor::Redactor;
 use anyhow::{Context, Result};
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
 use tokio::sync::Mutex;
 
 /// Maximum length of a stored payload preview.
 const MAX_PREVIEW_LEN: usize = 500;
+
+/// Hard cap on pending (unanswered) RPC calls tracked in memory.
+const MAX_PENDING_CALLS: usize = 10_000;
+/// Drop pending calls older than this; prevents orphaned requests from
+/// being retained forever when a child never responds.
+const PENDING_CALL_TTL_SECS: u64 = 300;
+
+/// Bound the pending-call map so orphaned (never-answered) requests cannot
+/// grow memory without bound. Evicts entries older than `ttl`, then keeps
+/// only the most recent `cap` entries by `started_at`.
+async fn bound_pending_calls(
+    call_map: &Arc<Mutex<HashMap<String, PendingCall>>>,
+    cap: usize,
+    ttl: Duration,
+) {
+    let mut map = call_map.lock().await;
+    let now = Instant::now();
+    map.retain(|_, pending| now.duration_since(pending.started_at) <= ttl);
+    if map.len() > cap {
+        let mut entries: Vec<(String, PendingCall)> = map.drain().collect();
+        entries.sort_by_key(|(_, pending)| pending.started_at);
+        // `entries` is oldest-first; drop the oldest, keep the newest `cap`.
+        let drop_count = entries.len() - cap;
+        for (id, _) in entries.drain(..drop_count) {
+            let _ = id;
+        }
+        for (id, pending) in entries {
+            map.insert(id, pending);
+        }
+    }
+}
 
 /// Track a pending JSON-RPC call awaiting its response.
 struct PendingCall {
@@ -90,6 +121,16 @@ pub async fn run_proxy(
                     };
 
                     if !rpc_id.is_empty() {
+                        // Bound the pending-call map so orphaned requests
+                        // (a request whose response never arrives) cannot
+                        // grow memory without bound.
+                        bound_pending_calls(
+                            &call_map1,
+                            MAX_PENDING_CALLS,
+                            Duration::from_secs(PENDING_CALL_TTL_SECS),
+                        )
+                        .await;
+
                         let now_ms = SystemTime::now()
                             .duration_since(UNIX_EPOCH)
                             .map(|d| d.as_millis() as i64)
@@ -359,4 +400,76 @@ fn error_message_from_line(line: &str) -> Option<String> {
         .and_then(|e| e.get("message"))
         .and_then(|v| v.as_str())
         .map(|s| s.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn bound_pending_calls_evicts_stale_entries() {
+        let map: Arc<Mutex<HashMap<String, PendingCall>>> = Arc::new(Mutex::new(HashMap::new()));
+        let map_clone = map.clone();
+        let fresh = PendingCall {
+            started_at: Instant::now(),
+            started_at_ms: 0,
+            method: "fresh".into(),
+            tool_name: None,
+            req_bytes: 10,
+            req_tokens: 1,
+            req_preview: None,
+        };
+        let stale = PendingCall {
+            started_at: Instant::now() - Duration::from_secs(PENDING_CALL_TTL_SECS + 1),
+            started_at_ms: 0,
+            method: "stale".into(),
+            tool_name: None,
+            req_bytes: 10,
+            req_tokens: 1,
+            req_preview: None,
+        };
+        map_clone.lock().await.insert("fresh".into(), fresh);
+        map_clone.lock().await.insert("stale".into(), stale);
+
+        bound_pending_calls(
+            &map,
+            MAX_PENDING_CALLS,
+            Duration::from_secs(PENDING_CALL_TTL_SECS),
+        )
+        .await;
+
+        let m = map.lock().await;
+        assert!(m.contains_key("fresh"));
+        assert!(!m.contains_key("stale"));
+    }
+
+    #[tokio::test]
+    async fn bound_pending_calls_enforces_cap() {
+        let map: Arc<Mutex<HashMap<String, PendingCall>>> = Arc::new(Mutex::new(HashMap::new()));
+        let cap = 3;
+        let base = Instant::now();
+        for i in 0..cap + 2 {
+            let entry = PendingCall {
+                started_at: base + Duration::from_secs(i as u64),
+                started_at_ms: 0,
+                method: format!("m{i}"),
+                tool_name: None,
+                req_bytes: 10,
+                req_tokens: 1,
+                req_preview: None,
+            };
+            map.lock().await.insert(format!("id{i}"), entry);
+        }
+
+        bound_pending_calls(&map, cap, Duration::from_secs(PENDING_CALL_TTL_SECS)).await;
+
+        let m = map.lock().await;
+        assert_eq!(m.len(), cap);
+        // The two oldest (id0, id1) should be gone; newest (id2..id4) remain.
+        assert!(!m.contains_key("id0"));
+        assert!(!m.contains_key("id1"));
+        assert!(m.contains_key("id2"));
+        assert!(m.contains_key("id3"));
+        assert!(m.contains_key("id4"));
+    }
 }

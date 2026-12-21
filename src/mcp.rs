@@ -50,6 +50,9 @@ mod server {
         pub server: Option<String>,
     }
 
+    /// Upper bound on `since_hours` to avoid timestamp overflow / huge windows.
+    const MAX_SINCE_HOURS: i64 = 24 * 365;
+
     pub struct TelemetryServer {
         pub db: TelemetryDb,
     }
@@ -69,8 +72,11 @@ mod server {
         })).into(),
             annotations(read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
         )]
-        async fn get_mcp_stats(&self, Parameters(params): Parameters<StatsParams>) -> Json<Value> {
-            let hours = params.since_hours.unwrap_or(24).max(0);
+        pub async fn get_mcp_stats(
+            &self,
+            Parameters(params): Parameters<StatsParams>,
+        ) -> Json<Value> {
+            let hours = params.since_hours.unwrap_or(24).clamp(0, MAX_SINCE_HOURS);
             let since = chrono::Utc::now().timestamp_millis() - hours * 3_600_000;
             let servers = self
                 .db
@@ -161,6 +167,9 @@ pub fn run(db_path: &str) -> Result<()> {
 mod tests {
     use super::*;
     use chrono::{TimeZone, Utc};
+    use mcpspy::core::db::TelemetryDb;
+    use rmcp::handler::server::wrapper::Parameters;
+    use std::path::Path;
 
     fn server(name: &str) -> ServerSummary {
         ServerSummary {
@@ -212,5 +221,27 @@ mod tests {
         let val = slow_calls_payload(&[call(12.5)]);
         assert_eq!(val["calls"].as_array().unwrap().len(), 1);
         assert_eq!(val["calls"][0]["duration_ms"], 12.5);
+    }
+
+    #[cfg(feature = "mcp")]
+    #[tokio::test]
+    async fn get_mcp_stats_clamps_extreme_since_hours() {
+        let dir = tempfile::tempdir().unwrap();
+        let db_path = dir.path().join("telemetry.db");
+        let db = TelemetryDb::open(Path::new(&db_path)).unwrap();
+        let server = super::server::TelemetryServer { db };
+
+        // An extreme `since_hours` must not panic or overflow; it is clamped.
+        let result = server
+            .get_mcp_stats(Parameters(super::server::StatsParams {
+                server: None,
+                since_hours: Some(i64::MAX),
+            }))
+            .await;
+        // If we got here without panicking, the clamp prevented overflow.
+        let val = result.0;
+        assert!(val.get("servers").is_some());
+        assert!(val.get("tools").is_some());
+        assert!(val.get("schema_violations").is_some());
     }
 }
