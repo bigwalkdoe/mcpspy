@@ -5,5 +5,6 @@
 //! without pulling in the CLI, TUI, or MCP transport layers.
 
 pub mod core;
+pub mod license;
 
 pub use core::*;

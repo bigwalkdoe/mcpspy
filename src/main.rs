@@ -94,6 +94,11 @@ enum Commands {
 }
 
 fn main() -> Result<()> {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?
+        .block_on(mcpspy::license::check())?;
+
     // Never let diagnostics contaminate the JSON-RPC stdout pipe.
     tracing_subscriber::fmt()
         .with_writer(std::io::stderr)
