@@ -45,6 +45,34 @@ fn restrict_permissions(path: &Path) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Restrict `<path>-wal` and `<path>-shm` to owner-only (0600) when they
+/// exist. In WAL mode committed frames live in `-wal` and the shared-memory
+/// index in `-shm`, so these must be locked down alongside the main database
+/// file. Best-effort: skips siblings that don't exist or are already
+/// restrictive, so repeated writes don't needless chmod syscalls.
+fn restrict_wal_shm(path: &Path) {
+    #[cfg(unix)]
+    {
+        for suffix in ["-wal", "-shm"] {
+            let sib_str = format!("{}{suffix}", path.display());
+            let sib = Path::new(&sib_str);
+            if !sib.exists() {
+                continue;
+            }
+            let already = fs::metadata(sib)
+                .map(|m| m.permissions().mode() & 0o777 == 0o600)
+                .unwrap_or(false);
+            if !already {
+                let _ = fs::set_permissions(sib, Permissions::from_mode(0o600));
+            }
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = path;
+    }
+}
+
 /// Open (or create) a WAL-mode SQLite connection with sane pragmas.
 fn open_conn(path: &Path) -> rusqlite::Result<Connection> {
     let conn = Connection::open_with_flags(path, OpenFlags::default())?;
@@ -52,6 +80,7 @@ fn open_conn(path: &Path) -> rusqlite::Result<Connection> {
     conn.pragma_update(None, "synchronous", "NORMAL")?;
     conn.pragma_update(None, "busy_timeout", "5000")?;
     conn.pragma_update(None, "foreign_keys", "ON")?;
+    restrict_wal_shm(path);
     Ok(conn)
 }
 
@@ -147,6 +176,8 @@ impl TelemetryDb {
                 record.resp_preview,
             ],
         )?;
+        // The write may have created `-wal`/`-shm`; tighten them too.
+        restrict_wal_shm(&self.db_path);
         Ok(())
     }
 
@@ -169,6 +200,8 @@ impl TelemetryDb {
                 violation.started_at_ms,
             ],
         )?;
+        // The write may have created `-wal`/`-shm`; tighten them too.
+        restrict_wal_shm(&self.db_path);
         Ok(())
     }
 
@@ -937,5 +970,28 @@ mod tests {
 
         // Sanity: the record is still readable through the API.
         assert_eq!(db.recent_calls(10, None, false).await.unwrap().len(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn test_restrict_wal_shm_tightens_siblings() {
+        let dir = tempfile::tempdir().unwrap();
+        let db_path = dir.path().join("telemetry.db");
+
+        // Create the WAL/SHM siblings with permissive modes.
+        for suffix in ["-wal", "-shm"] {
+            let sib = dir.path().join(format!("telemetry.db{suffix}"));
+            std::fs::write(&sib, b"test").unwrap();
+            std::fs::set_permissions(&sib, std::fs::Permissions::from_mode(0o644)).unwrap();
+        }
+
+        restrict_wal_shm(&db_path);
+
+        // Both siblings must now be owner-only.
+        for suffix in ["-wal", "-shm"] {
+            let sib = dir.path().join(format!("telemetry.db{suffix}"));
+            let mode = std::fs::metadata(&sib).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600, "{} mode: {:o}", suffix, mode);
+        }
     }
 }
