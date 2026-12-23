@@ -21,11 +21,11 @@
 
 ## Contents
 
-- [What it is](#-what-it-is)
-- [Feature map](#-feature-map)
-- [Quick start](#-quick-start)
-- [Architecture](#-architecture)
-- [License](#-license)
+• [What it is](#-what-it-is)
+• [Feature map](#-feature-map)
+• [Quick start](#-quick-start)
+• [Architecture](#-architecture)
+• [License](#-license)
 
 ## ▸ What it is
 
@@ -110,7 +110,7 @@ https://arcvanti-devtools.fly.dev/catalog/
 
 ## Commercial License
 
-Evaluate locally. For supported/production use, get a [mcpspy license](https://arcvanti-devtools.fly.dev/catalog/mcpspy.html) — or get the [Bundle](https://arcvanti-devtools.fly.dev/catalog/) for all tools.
+Evaluate locally. For supported/production use, get a [mcpspy license](https://arcvanti-devtools.fly.dev/catalog/mcpspy.html): or get the [Bundle](https://arcvanti-devtools.fly.dev/catalog/) for all tools.
 
 ### Activate a license
 
