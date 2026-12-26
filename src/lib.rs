@@ -6,5 +6,6 @@
 
 pub mod core;
 pub mod license;
+pub mod license_sdk;
 
 pub use core::*;
